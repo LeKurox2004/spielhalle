@@ -1,0 +1,335 @@
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { WebSocketServer } = require('ws');
+
+const GAMES = { inselreich: require('./games/inselreich') };
+const PORT = process.env.PORT || 3000;
+const PUB = path.join(__dirname, 'public');
+const DATA = path.join(__dirname, 'data');
+const IDEAS_FILE = path.join(DATA, 'vorschlaege.json');
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+
+// ---------- Statische Dateien ----------
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(req.url.split('?')[0]);
+  if (p === '/') p = '/index.html';
+  const f = path.normalize(path.join(PUB, p));
+  if (!f.startsWith(PUB)) { res.writeHead(403); return res.end(); }
+  fs.readFile(f, (e, d) => {
+    if (e) { res.writeHead(404); return res.end('404'); }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.end(d);
+  });
+});
+
+// ---------- Vorschläge ----------
+let ideas = [];
+try { ideas = JSON.parse(fs.readFileSync(IDEAS_FILE, 'utf8')); } catch { ideas = []; }
+function saveIdeas() {
+  fs.mkdir(DATA, { recursive: true }, () => fs.writeFile(IDEAS_FILE, JSON.stringify(ideas, null, 1), () => {}));
+}
+
+// ---------- Nutzer & Räume ----------
+const users = new Map();  // token -> user
+const byPid = new Map();  // pid -> user
+const rooms = new Map();  // id -> room
+const newId = n => crypto.randomBytes(n).toString('hex');
+const cleanText = (s, max) => String(s || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, max);
+const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+const isOnline = u => !!(u && u.ws && u.ws.readyState === 1);
+const present = (pid, room) => { const u = byPid.get(pid); return isOnline(u) && u.roomId === room.id; };
+const err = (u, msg) => send(u.ws, { t: 'error', msg });
+
+function teamCount(r) { return Math.max(2, Math.ceil(r.members.length / r.settings.teamSize)); }
+function balancedTeam(r, extra = 0) {
+  const n = Math.max(2, Math.ceil((r.members.length + extra) / r.settings.teamSize));
+  const cnt = new Array(n).fill(0);
+  r.members.forEach(pid => { const t = r.teams[pid]; if (t < n) cnt[t]++; });
+  return cnt.indexOf(Math.min(...cnt));
+}
+
+function roomView(r, u) {
+  const g = r.game;
+  return {
+    id: r.id, gameType: r.gameType, name: r.name, isHost: r.host === u.pid, settings: r.settings,
+    teamCount: teamCount(r),
+    members: r.members.map(pid => {
+      const m = byPid.get(pid);
+      return { pid, name: m ? m.name : '?', team: r.teams[pid] || 0, online: present(pid, r), host: pid === r.host, me: pid === u.pid };
+    }),
+    chat: r.chat.slice(-60),
+    game: g ? g.view(g.players.findIndex(p => p.pid === u.pid), pid => present(pid, r)) : null,
+  };
+}
+function syncRoom(r) {
+  const g = r.game;
+  for (const pid of r.members) {
+    const u = byPid.get(pid);
+    if (!present(pid, r)) continue;
+    const fx = g ? g.fxFor(g.players.findIndex(p => p.pid === pid)) : [];
+    send(u.ws, { t: 'room', room: roomView(r, u), fx, now: Date.now() });
+  }
+  if (g) g.fx = [];
+}
+function lobbyList(u) {
+  return [...rooms.values()].map(r => ({
+    id: r.id, gameType: r.gameType, name: r.name,
+    host: (byPid.get(r.host) || {}).name || '?',
+    n: r.members.length,
+    online: r.members.filter(pid => present(pid, r)).length,
+    status: r.game ? (r.game.phase === 'ended' ? 'ended' : 'game') : 'lobby',
+    map: r.settings.map, mode: r.settings.mode,
+    mine: r.members.includes(u.pid),
+    seats: r.game ? r.game.players.map((p, i) => ({ i, name: p.name, color: p.color, online: present(p.pid, r) })) : null,
+  }));
+}
+function broadcastLobbies() {
+  for (const u of users.values()) if (isOnline(u)) send(u.ws, { t: 'lobbies', list: lobbyList(u) });
+}
+function broadcastIdeas() {
+  for (const u of users.values()) if (isOnline(u)) send(u.ws, { t: 'ideas', list: ideas.slice(-100) });
+}
+
+function leave(u) {
+  const r = rooms.get(u.roomId);
+  u.roomId = null;
+  send(u.ws, { t: 'room', room: null });
+  if (!r) return;
+  if (!r.game) {
+    r.members = r.members.filter(p => p !== u.pid);
+    delete r.teams[u.pid];
+    if (!r.members.length) { rooms.delete(r.id); return; }
+    if (r.host === u.pid) r.host = r.members[0];
+    r.chat.push({ sys: true, m: `${u.name} hat die Lobby verlassen`, ts: Date.now() });
+  }
+  syncRoom(r);
+}
+
+function handle(u, m) {
+  const room = rooms.get(u.roomId);
+  switch (m.t) {
+    case 'name': {
+      const n = cleanText(m.name, 16);
+      if (n) u.name = n;
+      if (room) syncRoom(room);
+      broadcastLobbies();
+      break;
+    }
+    case 'idea': {
+      const text = cleanText(m.text, 300);
+      if (!text) return;
+      const last = ideas.filter(i => i.pid === u.pid).pop();
+      if (last && Date.now() - last.ts < 5000) return err(u, 'Kurz warten');
+      ideas.push({ id: newId(4), pid: u.pid, name: u.name || 'Anonym', text, ts: Date.now(), likes: [] });
+      if (ideas.length > 300) ideas.splice(0, ideas.length - 300);
+      saveIdeas(); broadcastIdeas();
+      break;
+    }
+    case 'likeIdea': {
+      const i = ideas.find(x => x.id === m.id);
+      if (!i) return;
+      i.likes = i.likes.includes(u.pid) ? i.likes.filter(x => x !== u.pid) : [...i.likes, u.pid];
+      saveIdeas(); broadcastIdeas();
+      break;
+    }
+    case 'deleteIdea': {
+      const i = ideas.findIndex(x => x.id === m.id && x.pid === u.pid);
+      if (i >= 0) { ideas.splice(i, 1); saveIdeas(); broadcastIdeas(); }
+      break;
+    }
+    case 'create': {
+      const G = GAMES[m.gameType];
+      if (!G) return err(u, 'Unbekanntes Spiel');
+      if (room) leave(u);
+      const r = {
+        id: newId(4), gameType: m.gameType, name: cleanText(m.name, 30) || `${u.name}s Runde`,
+        host: u.pid, members: [u.pid], teams: { [u.pid]: 0 }, settings: G.defaultSettings(),
+        game: null, chat: [], emptySince: null,
+      };
+      rooms.set(r.id, r);
+      u.roomId = r.id;
+      syncRoom(r); broadcastLobbies();
+      break;
+    }
+    case 'join': {
+      const r = rooms.get(m.id);
+      if (!r) return err(u, 'Lobby gibt es nicht mehr');
+      if (r.members.includes(u.pid)) {
+        if (room && room !== r) leave(u);
+        u.roomId = r.id;
+        if (r.game) {
+          const i = r.game.players.findIndex(p => p.pid === u.pid);
+          if (i >= 0) r.game.addLog(i, 'ist wieder da');
+        }
+        syncRoom(r); broadcastLobbies();
+        return;
+      }
+      if (r.game) {
+        const g = r.game, pl = g.players[m.seat | 0];
+        if (!pl || present(pl.pid, r)) return err(u, 'Der Platz ist besetzt');
+        if (room) leave(u);
+        const old = pl.pid;
+        pl.pid = u.pid; pl.name = u.name;
+        r.members = r.members.map(x => x === old ? u.pid : x);
+        r.teams[u.pid] = r.teams[old]; delete r.teams[old];
+        if (r.host === old) r.host = u.pid;
+        const ou = byPid.get(old);
+        if (ou && ou.roomId === r.id) ou.roomId = null;
+        u.roomId = r.id;
+        g.addLog(m.seat | 0, 'übernimmt den Platz');
+        syncRoom(r); broadcastLobbies();
+        return;
+      }
+      if (room) leave(u);
+      r.teams[u.pid] = balancedTeam(r, 1);
+      r.members.push(u.pid);
+      u.roomId = r.id;
+      r.chat.push({ sys: true, m: `${u.name} ist beigetreten`, ts: Date.now() });
+      syncRoom(r); broadcastLobbies();
+      break;
+    }
+    case 'leave':
+      if (room) leave(u);
+      broadcastLobbies();
+      break;
+    case 'settings': {
+      if (!room || room.host !== u.pid || room.game) return;
+      const G = GAMES[room.gameType], s = room.settings, n = m.settings || {};
+      if (G.MAP_IDS.includes(n.map)) s.map = n.map;
+      if (['solo', 'teams'].includes(n.mode)) s.mode = n.mode;
+      if ([2, 3].includes(n.teamSize)) s.teamSize = n.teamSize;
+      if (Number.isInteger(n.vp) && n.vp >= 3 && n.vp <= 30) s.vp = n.vp;
+      if ([0, 30, 45, 60, 90, 120, 180, 300].includes(n.turnTime)) s.turnTime = n.turnTime;
+      const tc = teamCount(room);
+      room.members.forEach(pid => { if ((room.teams[pid] || 0) >= tc) room.teams[pid] = balancedTeam(room); });
+      syncRoom(room); broadcastLobbies();
+      break;
+    }
+    case 'team': {
+      if (!room || room.game) return;
+      const t = m.team | 0;
+      if (t < 0 || t >= teamCount(room)) return;
+      room.teams[u.pid] = t;
+      syncRoom(room);
+      break;
+    }
+    case 'shuffleTeams': {
+      if (!room || room.host !== u.pid || room.game) return;
+      const tc = teamCount(room);
+      const list = [...room.members].sort(() => Math.random() - 0.5);
+      list.forEach((pid, i) => { room.teams[pid] = i % tc; });
+      syncRoom(room);
+      break;
+    }
+    case 'start': {
+      if (!room || room.host !== u.pid || room.game) return;
+      const here = room.members.filter(pid => present(pid, room));
+      room.members = here;
+      const G = GAMES[room.gameType];
+      const seats = here.map(pid => ({ pid, name: byPid.get(pid).name, team: room.teams[pid] || 0 }));
+      room.game = new G.Game(seats, { ...room.settings });
+      syncRoom(room); broadcastLobbies();
+      break;
+    }
+    case 'act': {
+      if (!room || !room.game) return;
+      const i = room.game.players.findIndex(p => p.pid === u.pid);
+      const e = room.game.act(i, m);
+      if (e) err(u, e);
+      syncRoom(room);
+      if (room.game.phase === 'ended') broadcastLobbies();
+      break;
+    }
+    case 'backToLobby': {
+      if (!room || !room.game || room.game.phase !== 'ended') return;
+      room.game = null;
+      room.members = room.members.filter(pid => present(pid, room));
+      if (!room.members.includes(room.host)) room.host = room.members[0];
+      syncRoom(room); broadcastLobbies();
+      break;
+    }
+    case 'chat': {
+      if (!room) return;
+      const text = cleanText(m.text, 200);
+      if (!text) return;
+      room.chat.push({ name: u.name, pid: u.pid, m: text, ts: Date.now() });
+      if (room.chat.length > 150) room.chat.splice(0, 50);
+      syncRoom(room);
+      break;
+    }
+  }
+}
+
+const wss = new WebSocketServer({ server });
+wss.on('connection', ws => {
+  let user = null;
+  ws.on('message', raw => {
+    let m; try { m = JSON.parse(raw); } catch { return; }
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'hello') {
+      const token = typeof m.token === 'string' && m.token.length < 100 ? m.token : null;
+      user = token && users.get(token);
+      if (!user) {
+        user = { token: newId(16), pid: newId(6), name: '', ws: null, roomId: null };
+        users.set(user.token, user); byPid.set(user.pid, user);
+      }
+      if (user.ws && user.ws !== ws) { try { user.ws.close(); } catch {} }
+      user.ws = ws;
+      const n = cleanText(m.name, 16);
+      if (n) user.name = n;
+      send(ws, {
+        t: 'welcome', token: user.token, pid: user.pid, name: user.name, now: Date.now(),
+        games: Object.values(GAMES).map(G => ({ id: G.id, name: G.name, maps: G.MAP_INFO })),
+      });
+      send(ws, { t: 'ideas', list: ideas.slice(-100) });
+      const r = rooms.get(user.roomId);
+      if (r) syncRoom(r); else { user.roomId = null; send(ws, { t: 'room', room: null }); }
+      broadcastLobbies();
+      return;
+    }
+    if (!user || user.ws !== ws) return;
+    try { handle(user, m); } catch (e) { console.error(e); err(user, 'Serverfehler'); }
+  });
+  ws.on('close', () => {
+    if (user && user.ws === ws) {
+      user.ws = null;
+      const r = rooms.get(user.roomId);
+      if (r) syncRoom(r);
+      broadcastLobbies();
+    }
+  });
+});
+
+// Zeitlimits & Aufräumen
+setInterval(() => {
+  const now = Date.now();
+  for (const r of rooms.values()) {
+    if (r.game && r.game.tick(now, pid => present(pid, r))) { syncRoom(r); if (r.game.phase === 'ended') broadcastLobbies(); }
+  }
+}, 500);
+setInterval(() => {
+  const now = Date.now();
+  let changed = false;
+  for (const r of rooms.values()) {
+    const anyone = r.members.some(pid => present(pid, r));
+    if (anyone) { r.emptySince = null; continue; }
+    r.emptySince = r.emptySince || now;
+    const limit = r.game && r.game.phase !== 'ended' ? 30 * 60e3 : 5 * 60e3;
+    if (now - r.emptySince > limit) {
+      r.members.forEach(pid => { const u = byPid.get(pid); if (u && u.roomId === r.id) u.roomId = null; });
+      rooms.delete(r.id); changed = true;
+    }
+  }
+  if (changed) broadcastLobbies();
+}, 30e3);
+
+server.listen(PORT, () => {
+  console.log(`Spielhalle läuft auf http://localhost:${PORT}`);
+  const nets = require('os').networkInterfaces();
+  for (const list of Object.values(nets)) for (const n of list || []) {
+    if (n.family === 'IPv4' && !n.internal) console.log(`  im Netzwerk:  http://${n.address}:${PORT}`);
+  }
+});
