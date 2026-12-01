@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: spielhalle
+    name: inselreich-spielhalle
     runtime: node
     plan: free
     buildCommand: npm install
