@@ -180,7 +180,7 @@ class Game {
       edges: this.B.edges.map(e => [e.a, e.b]),
       water: this.B.water, harbors: this.B.harbors,
     };
-    const bankN = Math.max(19, Math.ceil(19 * n / 4));
+    const bankN = Math.max(20, n * 5); // 20 bei 4 Spielern, +5 pro weiterem Spieler
     this.bank = {}; RES.forEach(r => { this.bank[r] = bankN; });
     const mult = Math.max(1, Math.ceil(n / 4));
     this.deck = [];
