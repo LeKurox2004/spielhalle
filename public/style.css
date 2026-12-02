@@ -20,12 +20,17 @@ html, body { margin: 0; height: 100%; }
 body {
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+/* Verlauf fest am Bildschirm, damit er beim Scrollen nicht in Kacheln mit Kanten wiederholt wird */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
     radial-gradient(1200px 700px at 15% -10%, #1a4b72 0%, transparent 60%),
     radial-gradient(900px 600px at 110% 110%, #134563 0%, transparent 55%),
     var(--bg);
-  -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
 }
 #sea {
   position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .5;
