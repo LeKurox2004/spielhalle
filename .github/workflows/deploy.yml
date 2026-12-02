@@ -23,7 +23,7 @@ jobs:
           URL="https://inselreich-spielhalle.onrender.com/status"
           for i in $(seq 1 90); do
             # Keine/kaputte Antwort (z. B. alte Version ohne /status) zählt als "keine Runde"
-            n=$(curl -fsS --max-time 60 "$URL?pending=1" 2>/dev/null | grep -o '"activeGames":[0-9]*' | grep -o '[0-9]*$')
+            n=$(curl -fsS --max-time 60 "$URL?pending=1" 2>/dev/null | grep -o '"activeGames":[0-9]*' | grep -o '[0-9]*$' || true)
             case "$n" in ''|*[!0-9]*) n=0 ;; esac
             if [ "$n" = "0" ]; then echo "Keine laufende Runde – los geht's"; exit 0; fi
             echo "Noch $n laufende Runde(n) – warte 30 s …"
