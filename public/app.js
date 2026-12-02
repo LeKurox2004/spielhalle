@@ -1012,24 +1012,27 @@ function renderHand(g) {
 function renderActions(g) {
   const my = g.me === g.cur, el = $('#actions');
   let html = '';
-  if (g.phase === 'ended') html = '';
-  else if (my && g.phase === 'roll') html = `<button class="btn primary big roll" data-a="roll">Würfeln</button>`;
-  else if (my && (g.phase === 'main' || g.phase === 'roadBuilding')) {
-    const main = g.phase === 'main';
+  if (g.phase === 'ended' || g.me < 0) html = '';
+  else {
+    // Baumenü ist immer da – grau, wenn gerade nicht möglich; leuchtet, wenn du es dir leisten kannst
+    const main = my && g.phase === 'main';
     const v = g.valid || {}, pc = g.players[g.me].pieces;
-    const b = (k, label, ok) => `<button class="build ${S.mode === k ? 'on' : ''}" data-build="${k}" ${ok ? '' : 'disabled'}>
+    const costText = c => RES.filter(r => c[r]).map(r => c[r] + ' ' + RES_DE[r]).join(', ');
+    const b = (k, label, can, ok) => `<button class="build ${S.mode === k ? 'on' : ''} ${can ? 'can' : ''}" data-build="${k}" ${ok ? '' : 'disabled'} title="${label}: ${costText(COST[k])}">
       ${icon('pc-' + (k === 'dev' ? 'dev' : k), 'b-ico')}<span>${label}</span>${costDots(COST[k])}</button>`;
-    html = `<div class="builds">
-      ${b('road', 'Straße', main && canAfford(g, COST.road) && pc.road > 0 && v.roads?.length)}
-      ${b('settlement', 'Siedlung', main && canAfford(g, COST.settlement) && pc.settlement > 0 && v.settlements?.length)}
-      ${b('city', 'Stadt', main && canAfford(g, COST.city) && pc.city > 0 && v.cities?.length)}
-      ${b('dev', 'Karte', main && canAfford(g, COST.dev) && g.deck > 0)}
-    </div>
-    <button class="btn trade" data-a="trade" ${main ? '' : 'disabled'}>${icon('ui-trade')}Handel</button>
-    <button class="btn primary" data-a="end">Zug beenden</button>`;
-  } else {
+    const aff = k => canAfford(g, COST[k]);
     const c = g.players[g.cur];
-    html = `<div class="waitbox"><span class="ti-dot" style="background:${c.color}"></span>${esc(c.name)} ist dran</div>`;
+    const status = my ? '' : `<div class="waitbox"><span class="ti-dot" style="background:${c.color}"></span>${esc(c.name)} ist dran</div>`;
+    const mainBtn = my && g.phase === 'roll' ? `<button class="btn primary roll" data-a="roll">Würfeln</button>`
+      : my && (g.phase === 'main' || g.phase === 'roadBuilding') ? `<button class="btn primary end" data-a="end">Zug beenden</button>`
+      : `<button class="btn primary end" disabled>Zug beenden</button>`;
+    html = `${status}<div class="builds">
+      ${b('road', 'Straße', aff('road') && pc.road > 0, main && aff('road') && pc.road > 0 && v.roads?.length)}
+      ${b('settlement', 'Siedlung', aff('settlement') && pc.settlement > 0, main && aff('settlement') && pc.settlement > 0 && v.settlements?.length)}
+      ${b('city', 'Stadt', aff('city') && pc.city > 0, main && aff('city') && pc.city > 0 && v.cities?.length)}
+      ${b('dev', 'Karte', aff('dev') && g.deck > 0, main && aff('dev') && g.deck > 0)}
+      <button class="build trade" data-a="trade" ${main ? '' : 'disabled'}>${icon('ui-trade', 'b-ico')}<span>Handel</span></button>
+    </div>${mainBtn}`;
   }
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
 }
