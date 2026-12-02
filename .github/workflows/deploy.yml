@@ -3,6 +3,8 @@ name: Veröffentlichen auf Render
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - .github/workflows/wachhalten.yml
   workflow_dispatch:
     inputs:
       sofort:
