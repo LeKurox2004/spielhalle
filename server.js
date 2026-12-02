@@ -456,14 +456,16 @@ setInterval(() => {
     const anyone = r.members.some(pid => present(pid, r));
     if (anyone) { r.emptySince = null; continue; }
     r.emptySince = r.emptySince || now;
-    const limit = r.game && r.game.phase !== 'ended' ? 30 * 60e3 : 5 * 60e3;
+    // Laufende Runde: 30 min Zeit zum Zurückkommen. Lobby ohne laufende Runde: weg, sobald
+    // niemand mehr drin ist (20 s Puffer für Neuladen oder kurz kein Netz)
+    const limit = r.game && r.game.phase !== 'ended' ? 30 * 60e3 : 20e3;
     if (now - r.emptySince > limit) {
       r.members.forEach(pid => { const u = byPid.get(pid); if (u && u.roomId === r.id) u.roomId = null; });
       rooms.delete(r.id); changed = true;
     }
   }
   if (changed) broadcastLobbies();
-}, 30e3);
+}, 5e3);
 
 // Bots ziehen lassen (mit kurzer Denkpause, höchstens eine Aktion pro Raum und Takt)
 setInterval(() => {
