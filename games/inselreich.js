@@ -34,8 +34,8 @@ function hexRange(R, cq = 0, cr = 0) {
   return o;
 }
 function uniq(list) { const s = new Set(); return list.filter(([q, r]) => { const k = hk(q, r); if (s.has(k)) return false; s.add(k); return true; }); }
-function blob(n) {
-  const set = new Map([[hk(0, 0), [0, 0]]]);
+function blob(n, rnd = Math.random, bias = null, start = [[0, 0]]) {
+  const set = new Map(start.map(h => [hk(...h), h]));
   while (set.size < n) {
     const cand = new Map();
     for (const [q, r] of set.values()) for (const [dq, dr] of DIRS) {
@@ -43,11 +43,48 @@ function blob(n) {
       const c = cand.get(k) || { h: [q + dq, r + dr], w: 0 }; c.w++; cand.set(k, c);
     }
     const arr = [...cand.values()];
-    let x = Math.random() * arr.reduce((s, c) => s + c.w ** 3, 0), chosen = arr[arr.length - 1];
-    for (const c of arr) { x -= c.w ** 3; if (x <= 0) { chosen = c; break; } }
+    const wt = c => c.w ** 3 * (bias ? bias(c.h) : 1);
+    let x = rnd() * arr.reduce((s, c) => s + wt(c), 0), chosen = arr[arr.length - 1];
+    for (const c of arr) { x -= wt(c); if (x <= 0) { chosen = c; break; } }
     set.set(hk(...chosen.h), chosen.h);
   }
   return [...set.values()];
+}
+// ---------- Zufallsinsel (aus Startwert, damit die Lobby-Vorschau genau der späteren Karte entspricht) ----------
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const ZUFALL_SIZES = { s: 20, m: 32, l: 48 };
+function zufallShape(seed, size, players) {
+  const rnd = mulberry(seed || 1);
+  const n = Math.max(ZUFALL_SIZES[size] || 32, Math.ceil((players || 3) * 4.2));
+  const style = ['insel', 'insel', 'lang', 'zwei', 'bucht'][Math.floor(rnd() * 5)];
+  if (style === 'lang') {
+    const ang = Math.floor(rnd() * 3); // Richtung der langen Achse
+    return blob(n, rnd, ([q, r]) => Math.exp(-0.55 * Math.abs([r, q, -q - r][ang])));
+  }
+  if (style === 'zwei') {
+    const a = blob(Math.ceil(n * 0.55), rnd), b = blob(n - a.length, rnd);
+    const dist = (x, y) => (Math.abs(x[0] - y[0]) + Math.abs(x[1] - y[1]) + Math.abs(x[0] + x[1] - y[0] - y[1])) / 2;
+    const [dq, dr] = DIRS[Math.floor(rnd() * 6)];
+    // zweite Insel so weit verschieben, dass genau ein Streifen Wasser dazwischen liegt
+    for (let k = 1; k < 40; k++) {
+      const moved = b.map(([q, r]) => [q + dq * k, r + dr * k]);
+      if (Math.min(...moved.flatMap(x => a.map(y => dist(x, y)))) >= 2) return [...a, ...moved];
+    }
+    return a;
+  }
+  if (style === 'bucht') {
+    // Insel mit einem See in der Mitte
+    const shape = blob(n + 3, rnd);
+    const set = new Set(shape.map(h => hk(...h)));
+    const inner = shape.filter(([q, r]) => DIRS.every(([x, y]) => set.has(hk(q + x, r + y))));
+    if (inner.length >= 4) {
+      const c = inner[Math.floor(rnd() * inner.length)], lake = new Set([hk(...c)]);
+      for (const [x, y] of DIRS) { const h = [c[0] + x, c[1] + y]; if (lake.size < 3 && inner.some(i => hk(...i) === hk(...h)) && rnd() < 0.6) lake.add(hk(...h)); }
+      return shape.filter(h => !lake.has(hk(...h)));
+    }
+    return shape;
+  }
+  return blob(n, rnd);
 }
 const MAPS = [
   { id: 'auto', name: 'Auto', tag: 'passt sich an' },
@@ -58,9 +95,11 @@ const MAPS = [
   { id: 'kontinent', name: 'Kontinent', tag: '6–11' },
   { id: 'gigant', name: 'Gigant', tag: '10+' },
   { id: 'wildnis', name: 'Wildnis', tag: 'zufällig' },
+  { id: 'zufall', name: 'Zufall', tag: 'selbst würfeln' },
 ];
-function shapeFor(id, n) {
+function shapeFor(id, n, settings = {}) {
   switch (id) {
+    case 'zufall': return zufallShape(settings.seed, settings.mapSize, n);
     case 'klassisch': return hexRange(2);
     case 'lagune': return hexRange(3).filter(h => hdist(h, [0, 0]) > 1);
     case 'zwillinge': return uniq([...hexRange(2, -1, -1), ...hexRange(2, 2, 1)]);
@@ -75,7 +114,7 @@ function shapeFor(id, n) {
     }
   }
 }
-const MAP_INFO = MAPS.map(m => ({ ...m, preview: m.id === 'wildnis' ? blob(26) : shapeFor(m.id, 4) }));
+const MAP_INFO = MAPS.map(m => ({ ...m, preview: m.id === 'wildnis' ? blob(26) : m.id === 'zufall' ? zufallShape(7, 'm', 4) : shapeFor(m.id, 4) }));
 
 function buildBoard(shape) {
   const hexes = shape.map(([q, r], i) => ({ i, q, r, res: null, num: null, v: [] }));
@@ -173,7 +212,7 @@ class Game {
       res: zero(), dev: [], knights: 0, pieces: { road: 15, settlement: 5, city: 4 }, roadLen: 0,
     }));
     const n = this.players.length;
-    this.B = buildBoard(shapeFor(settings.map, n));
+    this.B = buildBoard(shapeFor(settings.map, n, settings));
     this.SB = {
       hexes: this.B.hexes.map(h => ({ q: h.q, r: h.r, res: h.res, num: h.num })),
       verts: this.B.vertices.map(v => [v.x, v.y]),
@@ -703,10 +742,13 @@ module.exports = {
   Game, MAP_INFO,
   MAP_IDS: MAPS.map(m => m.id),
   tag: 'Siedeln, handeln, bauen', minPlayers: 1, maxPlayers: 99, cats: ['brett', 'gruppe', 'klassiker'],
-  defaultSettings: () => ({ map: 'auto', mode: 'solo', teamSize: 2, vp: 10, turnTime: 90 }),
+  defaultSettings: () => ({ map: 'auto', mode: 'solo', teamSize: 2, vp: 10, turnTime: 90, mapSize: 'm', seed: 1 + Math.floor(Math.random() * 1e9) }),
+  zufallShape,
   sanitize(cur, n) {
     const s = { ...cur };
     if (MAPS.some(m => m.id === n.map)) s.map = n.map;
+    if (['s', 'm', 'l'].includes(n.mapSize)) s.mapSize = n.mapSize;
+    if (Number.isInteger(n.seed) && n.seed > 0 && n.seed < 2 ** 31) s.seed = n.seed;
     if (['solo', 'teams'].includes(n.mode)) s.mode = n.mode;
     if ([2, 3].includes(n.teamSize)) s.teamSize = n.teamSize;
     if (Number.isInteger(n.vp) && n.vp >= 3 && n.vp <= 30) s.vp = n.vp;

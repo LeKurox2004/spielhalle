@@ -138,6 +138,8 @@ function roomView(r, u) {
   const g = r.game;
   return {
     id: r.id, gameType: r.gameType, name: r.name, isHost: r.host === u.pid, settings: r.settings,
+    // Vorschau der Zufallsinsel (gleicher Startwert = gleiche Karte im Spiel)
+    preview: r.gameType === 'inselreich' && r.settings.map === 'zufall' && !r.game ? GAMES.inselreich.zufallShape(r.settings.seed, r.settings.mapSize, allSeats(r).length) : null,
     teamCount: teamCount(r),
     members: r.members.map(pid => {
       const m = byPid.get(pid);

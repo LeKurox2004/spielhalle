@@ -1094,8 +1094,8 @@ button.ow-tg::after { content: " ⇄"; opacity: .55; }
 @media (hover: none) { .dcard.tip.can .dtip strong::after { content: " – nochmal tippen zum Ausspielen"; font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600; color: var(--ok); } }
 @media (max-width: 760px) { .handbar .devs .dcard span.dtip { display: block; } .devs .dcard:first-child .dtip { left: 0; transform: translateY(6px); } .devs .dcard:first-child .dtip::after { left: 27px; } .devs .dcard.tip:first-child .dtip { transform: none; } }
 /* Inselreich: Kosten als Rohstoff-Symbole */
-.cost { display: flex; gap: 3px; align-items: center; justify-content: center; flex-wrap: wrap; }
-.cost .cc { width: auto !important; height: 18px !important; min-width: 18px; padding: 0 3px; border-radius: 6px !important; display: inline-flex; align-items: center; gap: 1px;
+.cost { display: flex; gap: 2px; align-items: center; justify-content: center; flex-wrap: nowrap; }
+.cost .cc { width: auto !important; height: 18px !important; min-width: 17px; padding: 0 2px; border-radius: 6px !important; display: inline-flex; align-items: center; gap: 1px;
   background: color-mix(in srgb, var(--c) 85%, #000 15%) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 1px 2px rgba(0, 0, 0, .4) !important; font-style: normal; }
 .cost .cc svg { width: 13px; height: 13px; }
 .cost .cc b { font-size: 11px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); line-height: 1; }
@@ -1105,3 +1105,14 @@ button.ow-tg::after { content: " ⇄"; opacity: .55; }
 #modal.clear .modal-back { display: none; }
 #modal.clear .modal { pointer-events: auto; margin-top: 74px; max-height: calc(100vh - 300px); box-shadow: 0 20px 60px -10px rgba(0, 0, 0, .9), 0 0 0 2px rgba(245, 185, 66, .5); }
 @media (max-width: 760px) { #modal.clear .modal { margin-top: 60px; padding: 16px; max-height: calc(100vh - 260px); } #modal.clear .modal h2 { font-size: 20px; margin-bottom: 10px; } }
+/* Inselreich-Lobby: Zufallsinsel */
+.zufall { display: none; margin-top: 12px; padding: 14px; border-radius: 14px; background: rgba(0, 0, 0, .18); border: 1px solid var(--line); gap: 16px; align-items: center; }
+.zufall.show { display: flex; animation: fadeIn .25s; }
+.zufall-prev { position: relative; width: 170px; height: 130px; flex: none; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, #1d4a6e, #0f2a40); border-radius: 12px; }
+.zufall-prev .mprev { width: 92%; height: 88%; }
+.zufall-n { position: absolute; bottom: 5px; right: 8px; font-size: 11px; font-weight: 700; color: var(--muted); }
+.zufall-ctl { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.zufall-ctl h3 { margin: 0; }
+.zufall-ctl .seg button { flex: 1; }
+#rerollBtn .i { width: 18px; height: 18px; }
+@media (max-width: 760px) { .zufall { flex-direction: column; align-items: stretch; } .zufall-prev { width: 100%; height: 170px; } }

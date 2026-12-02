@@ -446,6 +446,14 @@ MOUNT.lobby = () => {
       <div class="set-block"><h3>Karte</h3><div class="map-grid" id="mapGrid">${g.maps.map(m => `
         <button class="map-card" data-map="${m.id}">${m.id === 'auto' ? `<div class="auto-ico">${mapPreviewSVG(m.preview)}<span>A</span></div>` : mapPreviewSVG(m.preview)}
           <span class="mc-name">${esc(m.name)}</span><span class="mc-tag">${esc(m.tag)}</span></button>`).join('')}
+      </div>
+      <div class="zufall" id="zufallBox">
+        <div class="zufall-prev" id="zufallPrev"></div>
+        <div class="zufall-ctl">
+          <h3>Inselgröße</h3>
+          <div class="seg" id="sizeSeg"><button data-size="s">Klein</button><button data-size="m">Mittel</button><button data-size="l">Groß</button></div>
+          <button class="btn primary" id="rerollBtn">${icon('ui-dice', 'i')}Neu würfeln</button>
+        </div>
       </div></div>
       <div class="set-grid">
         <div class="set-block"><h3>Modus</h3><div class="seg" id="modeSeg">
@@ -461,6 +469,9 @@ MOUNT.lobby = () => {
   const set = patch => { SFX.play('click'); send({ t: 'settings', settings: { ...S.room.settings, ...patch } }); };
   if (g.id === 'inselreich') {
     $('#mapGrid').onclick = e => { const b = e.target.closest('[data-map]'); if (b && S.room.isHost) set({ map: b.dataset.map }); };
+    const newSeed = () => 1 + Math.floor(Math.random() * 2e9);
+    $('#sizeSeg').onclick = e => { const b = e.target.closest('[data-size]'); if (b && S.room.isHost) set({ mapSize: b.dataset.size, seed: newSeed() }); };
+    $('#rerollBtn').onclick = () => { if (S.room.isHost) { SFX.play('dice'); set({ seed: newSeed() }); } };
     $('#modeSeg').onclick = e => {
       const b = e.target.closest('[data-mode]'); if (!b || !S.room.isHost) return;
       set({ mode: b.dataset.mode, teamSize: b.dataset.ts ? +b.dataset.ts : S.room.settings.teamSize });
@@ -527,6 +538,16 @@ UPDATE.lobby = () => {
   }
   if (gm.id === 'inselreich') {
     document.querySelectorAll('#mapGrid [data-map]').forEach(b => { b.classList.toggle('on', b.dataset.map === s.map); b.disabled = !host; });
+    // Zufallsinsel: Regler, Neu würfeln und Vorschau
+    const zb = $('#zufallBox'), isZ = s.map === 'zufall';
+    zb.classList.toggle('show', isZ);
+    if (isZ) {
+      const key = JSON.stringify(r.preview);
+      if (zb.dataset.key !== key) { zb.dataset.key = key; $('#zufallPrev').innerHTML = mapPreviewSVG(r.preview || [], 'big') + `<span class="zufall-n">${(r.preview || []).length} Felder</span>`; }
+      document.querySelectorAll('#sizeSeg [data-size]').forEach(b => { b.classList.toggle('on', b.dataset.size === (s.mapSize || 'm')); b.disabled = !host; });
+      $('#rerollBtn').disabled = !host;
+      $('#rerollBtn').style.display = host ? '' : 'none';
+    }
     document.querySelectorAll('#modeSeg [data-mode]').forEach(b => {
       b.classList.toggle('on', b.dataset.mode === s.mode && (s.mode === 'solo' || +b.dataset.ts === s.teamSize)); b.disabled = !host;
     });

@@ -65,6 +65,7 @@
     sym('ui-x', `<path d="M-8 -8 L8 8 M8 -8 L-8 8" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>`),
     sym('ui-plus', `<path d="M0 -10 V10 M-10 0 H10" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>`),
     sym('ui-minus', `<path d="M-10 0 H10" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>`),
+    sym('ui-dice', `<rect x="-13" y="-13" width="26" height="26" rx="6" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="-6" cy="-6" r="2.6" fill="currentColor"/><circle cx="0" cy="0" r="2.6" fill="currentColor"/><circle cx="6" cy="6" r="2.6" fill="currentColor"/>`),
     sym('ui-fit', `<path d="M-12 -4 V-12 H-4 M4 -12 H12 V-4 M12 4 V12 H4 M-4 12 H-12 V4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`),
     sym('ui-send', `<path d="M-13 -11 L14 0 L-13 11 L-8 0Z" fill="currentColor"/>`),
     sym('ui-trash', `<path d="M-9 -7 H9 L7 12 H-7Z M-12 -9 H12 M-4 -13 H4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`),
