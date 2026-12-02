@@ -1106,7 +1106,7 @@ function renderOffer(g) {
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
 }
 function onOfferClick(e) {
-  const c = e.target.closest('[data-confirm]'); if (c) { doAct('confirm', { t: +c.dataset.confirm }); return; }
+  const c = e.target.closest('[data-confirm]'); if (c) { doAct('confirm', { to: +c.dataset.confirm }); return; }
   if (e.target.closest('[data-cancel]')) { SFX.play('click'); doAct('cancelTrade'); return; }
   const r = e.target.closest('[data-resp]'); if (r) { SFX.play('click'); doAct('respond', { ok: r.dataset.resp === '1' }); }
 }
@@ -1203,7 +1203,7 @@ function onModalClick(e) {
     case 'bget': m.bget = r; break;
     case 'bank': doAct('bank', { give: m.bg, get: m.bget }); break;
     case 'discard': doAct('discard', { res: m.d }); return;
-    case 'steal': doAct('steal', { t: +b.dataset.t }); return;
+    case 'steal': doAct('steal', { to: +b.dataset.t }); return;
     case 'plenty': {
       const picks = RES.flatMap(x => Array(m.pick[x]).fill(x));
       doAct('playDev', { type: 'plenty', r1: picks[0], r2: picks[1] }); closeModal(); return;

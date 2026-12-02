@@ -370,7 +370,8 @@ class Game {
     else { this.victims = vs; this.phase = 'steal'; }
     return null;
   }
-  a_steal(p, { t }) {
+  a_steal(p, m) {
+    const t = m.to != null ? m.to : m.t;   // 'to' vom Browser ('t' ist dort schon der Nachrichtentyp)
     if (this.phase !== 'steal' || p !== this.cur || !this.victims.includes(t)) return 'Nicht jetzt';
     this.steal(p, t); this.afterRobber();
     return null;
@@ -512,7 +513,8 @@ class Game {
     else t.dec.push(p);
     return null;
   }
-  a_confirm(p, { t: to }) {
+  a_confirm(p, m) {
+    const to = m.to != null ? m.to : m.t;
     const t = this.trade;
     if (!t || p !== t.from || !t.acc.includes(to)) return 'Nicht möglich';
     if (!this.has(p, t.give) || !this.has(to, t.get)) return 'Handel nicht mehr möglich';
