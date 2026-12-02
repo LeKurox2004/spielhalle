@@ -7,6 +7,13 @@ const RES_COL = {
   wheat: ['#eec04a', '#b0861c'], ore: ['#8f9ab0', '#5c667b'], desert: ['#e3cf98', '#b59f62'],
 };
 const DEV_INFO = { knight: 'Ritter', road: 'Straßenbau', plenty: 'Erfindung', monopoly: 'Monopol', vp: 'Siegpunkt' };
+const DEV_TEXT = {
+  knight: 'Versetze den Räuber und zieh einer Person an dem Feld eine Karte. Ab 3 Rittern hast du die größte Rittermacht (+2 Punkte). Auch vor dem Würfeln spielbar.',
+  road: 'Baue sofort 2 Straßen, ohne Rohstoffe zu bezahlen.',
+  plenty: 'Nimm dir 2 Rohstoffe deiner Wahl aus der Bank.',
+  monopoly: 'Wähle einen Rohstoff – alle anderen müssen dir alle ihre Karten davon geben.',
+  vp: 'Zählt automatisch als 1 Siegpunkt. Die anderen sehen ihn nicht.',
+};
 const COST = {
   road: { wood: 1, brick: 1 }, settlement: { wood: 1, brick: 1, sheep: 1, wheat: 1 },
   city: { wheat: 2, ore: 3 }, dev: { sheep: 1, wheat: 1, ore: 1 },
@@ -1023,8 +1030,11 @@ function renderHand(g) {
   $('#devs').innerHTML = Object.entries(groups).map(([t, x]) => {
     const phaseOk = t === 'knight' ? (g.phase === 'roll' || g.phase === 'main') : g.phase === 'main';
     const can = t !== 'vp' && my && !g.devPlayed && x.ready > 0 && phaseOk;
-    return `<button class="dcard ${t} ${can ? 'can' : ''}" data-dev="${t}" ${can ? '' : 'disabled'} title="${DEV_INFO[t]}">
-      ${icon('dev-' + t, 'dc-ico')}<span>${DEV_INFO[t]}</span>${x.n > 1 ? `<b>${x.n}</b>` : ''}</button>`;
+    // warum (noch) nicht spielbar?
+    const why = t === 'vp' ? '' : !my ? 'Spielbar, wenn du dran bist.' : g.devPlayed ? 'Pro Zug nur eine Karte.' : !x.ready ? 'Gerade gekauft – erst ab deinem nächsten Zug spielbar.' : !phaseOk ? 'Jetzt gerade nicht spielbar.' : '';
+    return `<button class="dcard ${t} ${can ? 'can' : 'off'} ${S.devTip === t ? 'tip' : ''}" data-dev="${t}" data-can="${can ? 1 : ''}" data-why="${esc(why)}" aria-label="${DEV_INFO[t]}: ${esc(DEV_TEXT[t])}">
+      ${icon('dev-' + t, 'dc-ico')}<span>${DEV_INFO[t]}</span>${x.n > 1 ? `<b>${x.n}</b>` : ''}
+      <span class="dtip"><strong>${DEV_INFO[t]}</strong>${DEV_TEXT[t]}${why ? `<em>${why}</em>` : ''}</span></button>`;
   }).join('');
 }
 function renderActions(g) {
@@ -1073,6 +1083,15 @@ function onActionClick(e) {
 }
 function onDevClick(e) {
   const d = e.target.closest('[data-dev]'); if (!d) return;
+  const touch = matchMedia('(hover: none)').matches;
+  // Am Handy: erster Tipp zeigt, was die Karte macht; zweiter Tipp spielt sie aus
+  const setTip = t => { S.devTip = t; document.querySelectorAll('.dcard').forEach(x => x.classList.toggle('tip', x.dataset.dev === t)); };
+  if (!d.dataset.can || (touch && S.devTip !== d.dataset.dev)) {
+    setTip(S.devTip === d.dataset.dev ? null : d.dataset.dev);
+    clearTimeout(S.devTipT); S.devTipT = setTimeout(() => setTip(null), 5000);
+    return;
+  }
+  setTip(null);
   SFX.play('click');
   const t = d.dataset.dev;
   if (t === 'plenty') openModal('plenty', { pick: zero() });

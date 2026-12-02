@@ -1079,3 +1079,17 @@ button.ow-tg::after { content: " ⇄"; opacity: .55; }
 .hand.can-trade .rcard { cursor: pointer; }
 .hand.can-trade .rcard:not(.empty)::after { content: "⇄"; position: absolute; top: 3px; left: 5px; font-size: 11px; font-weight: 800; opacity: .75; text-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
 .rcard.nope { animation: fwNope .3s; }
+/* Inselreich: Erklärung zu Entwicklungskarten (Maus drüber bzw. am Handy antippen) */
+.dcard.off { opacity: .7; }
+.dcard .dtip { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%) translateY(6px); width: 230px; padding: 10px 12px; border-radius: 12px;
+  background: #0f2236; border: 1px solid var(--line-2); box-shadow: 0 14px 30px -10px rgba(0, 0, 0, .9); color: var(--text); font-size: 13px; font-weight: 500; line-height: 1.4;
+  text-transform: none; letter-spacing: 0; text-align: left; opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; z-index: 30; display: block; }
+.dcard .dtip::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -7px; border: 7px solid transparent; border-top-color: #0f2236; }
+.dcard .dtip strong { display: block; font-family: var(--head); font-size: 15px; color: var(--accent-2); margin-bottom: 3px; }
+.dcard .dtip em { display: block; margin-top: 6px; font-style: normal; color: var(--muted); font-size: 12px; }
+.dcard.tip .dtip { opacity: 1; transform: translateX(-50%); }
+@media (hover: hover) { .dcard:hover .dtip { opacity: 1; transform: translateX(-50%); } }
+.dcard.tip.can .dtip em::before, .dcard.tip.can .dtip::before { content: none; }
+.dcard.tip.can .dtip::after { border-top-color: #0f2236; }
+@media (hover: none) { .dcard.tip.can .dtip strong::after { content: " – nochmal tippen zum Ausspielen"; font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600; color: var(--ok); } }
+@media (max-width: 760px) { .handbar .devs .dcard span.dtip { display: block; } .devs .dcard:first-child .dtip { left: 0; transform: translateY(6px); } .devs .dcard:first-child .dtip::after { left: 27px; } .devs .dcard.tip:first-child .dtip { transform: none; } }
