@@ -738,7 +738,7 @@ class Game {
 module.exports = {
   bot: require('./inselreich-bot'),
   id: 'inselreich',
-  name: 'Inselreich',
+  name: 'Inselreich', aliases: ["Siedler","Catan","Siedler von Catan","Die Siedler von Catan"],
   Game, MAP_INFO,
   MAP_IDS: MAPS.map(m => m.id),
   tag: 'Siedeln, handeln, bauen', minPlayers: 1, maxPlayers: 99, cats: ['brett', 'gruppe', 'klassiker'],

@@ -320,7 +320,7 @@ const bot = {
 
 module.exports = {
   bot,
-  id: 'schach', name: 'Schach', tag: 'Normal oder Speed', minPlayers: 2, maxPlayers: 2, cats: ['klassiker', 'brett', 'duo'],
+  id: 'schach', name: 'Schach', aliases: ["Chess"], tag: 'Normal oder Speed', minPlayers: 2, maxPlayers: 2, cats: ['klassiker', 'brett', 'duo'],
   Game, SETTINGS,
   defaultSettings: () => ({ mode: 'normal', clock: '5|0' }),
   sanitize: (cur, input) => { const s = { ...cur }; for (const it of SETTINGS) { const v = input[it.key]; if (it.options.some(o => o[0] === v)) s[it.key] = v; } return s; },

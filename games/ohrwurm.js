@@ -348,7 +348,7 @@ const sanitize = (cur, input) => {
 };
 
 module.exports = {
-  id: 'ohrwurm', name: 'Ohrwurm', tag: 'Hits & Lyrics raten', minPlayers: 1, maxPlayers: 99, cats: ['rate', 'gruppe', 'solo'],
+  id: 'ohrwurm', name: 'Ohrwurm', aliases: ["Hitster","Songs raten","Song raten","Musik raten","Lieder raten","Musikquiz"], tag: 'Hits & Lyrics raten', minPlayers: 1, maxPlayers: 99, cats: ['rate', 'gruppe', 'solo'],
   Game, SETTINGS,
   defaultSettings: () => ({ mode: 'music', era: 'ab80', austro: 'alle', target: 15, audio: 'host', guessTime: 0 }),
   sanitize,

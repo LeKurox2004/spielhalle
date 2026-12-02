@@ -72,6 +72,7 @@ const server = http.createServer((req, res) => {
 // ---------- Vorschläge ----------
 let ideas = [], ideasReady = true;
 try { ideas = JSON.parse(fs.readFileSync(IDEAS_FILE, 'utf8')); } catch { ideas = []; ideasReady = false; restoreIdeas(); }
+setTimeout(() => { if (ideasReady) dropDoneIdeas(); }, 0);
 // Nach einem Neustart (Render löscht dann alles) die Sicherung aus dem GitHub-Zweig "daten" laden
 async function restoreIdeas() {
   const repo = process.env.GITHUB_REPO || 'LeKurox2004/spielhalle';
@@ -96,11 +97,24 @@ async function restoreIdeas() {
         console.log(`${ok.length} Spielideen aus der Sicherung geladen (${url.includes('raw.') ? 'raw' : 'API'})`);
         ideasReady = true;
         if (ok.length) { saveIdeas(); broadcastIdeas(); }
+        dropDoneIdeas();
         return;
       } catch (e) { console.error('Ideen-Sicherung nicht ladbar:', url.split('/')[2], e.message); }
     }
     await new Promise(r => setTimeout(r, attempt < 5 ? 5000 : 30000));
   }
+}
+// Vorschläge für Spiele, die es schon gibt, fliegen raus (auch unter anderem Namen, z. B. „Uno“ → Farbwirbel)
+const normIdea = t => String(t || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '');
+function existingGame(text) {
+  const n = normIdea(text);
+  for (const G of Object.values(GAMES)) if ([G.name, ...(G.aliases || [])].some(a => normIdea(a) === n)) return G;
+  return null;
+}
+function dropDoneIdeas() {
+  const before = ideas.length;
+  ideas = ideas.filter(i => { const G = existingGame(i.text); if (G) console.log('Vorschlag entfernt, gibt es schon:', i.text, '→', G.name); return !G; });
+  if (ideas.length !== before) { saveIdeas(); broadcastIdeas(); }
 }
 function saveIdeas() {
   fs.mkdir(DATA, { recursive: true }, () => fs.writeFile(IDEAS_FILE, JSON.stringify(ideas, null, 1), () => {}));
@@ -223,6 +237,8 @@ function handle(u, m) {
     case 'idea': {
       const text = cleanText(m.text, 300);
       if (!text) return;
+      const have = existingGame(text);
+      if (have) return err(u, `${have.name} gibt es schon in der Spielhalle`);
       const last = ideas.filter(i => i.pid === u.pid).pop();
       if (last && Date.now() - last.ts < 5000) return err(u, 'Kurz warten');
       ideas.push({ id: newId(4), pid: u.pid, name: u.name || 'Anonym', text, ts: Date.now(), likes: [] });

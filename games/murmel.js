@@ -125,7 +125,7 @@ const bot = {
 
 module.exports = {
   bot,
-  id: 'murmel', name: 'Murmelschub', tag: '2 Spieler', minPlayers: 2, maxPlayers: 2, cats: ['klassiker', 'brett', 'duo'],
+  id: 'murmel', aliases: ["Abalone"], name: 'Murmelschub', tag: '2 Spieler', minPlayers: 2, maxPlayers: 2, cats: ['klassiker', 'brett', 'duo'],
   Game, SETTINGS,
   defaultSettings: () => ({ layout: 'classic', target: 6, turnTime: 60 }),
   sanitize: (cur, input) => sanitizeBySpec(SETTINGS, cur, input),

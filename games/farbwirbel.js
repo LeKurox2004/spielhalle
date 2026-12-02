@@ -231,7 +231,7 @@ const bot = {
 
 module.exports = {
   bot,
-  id: 'farbwirbel', name: 'Farbwirbel', tag: 'Farbe oder Zahl – leg alles ab', minPlayers: 2, maxPlayers: 12, cats: ['karten', 'gruppe'],
+  id: 'farbwirbel', name: 'Farbwirbel', aliases: ["Uno"], tag: 'Farbe oder Zahl – leg alles ab', minPlayers: 2, maxPlayers: 12, cats: ['karten', 'gruppe'],
   Game, SETTINGS,
   defaultSettings: () => ({ hand: 7, stack: 'on', call: 'on', turnTime: 30 }),
   sanitize: (cur, input) => sanitizeBySpec(SETTINGS, cur, input),
