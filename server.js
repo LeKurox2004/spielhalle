@@ -73,24 +73,31 @@ try { ideas = JSON.parse(fs.readFileSync(IDEAS_FILE, 'utf8')); } catch { ideas =
 // Nach einem Neustart (Render löscht dann alles) die Sicherung aus dem GitHub-Zweig "daten" laden
 async function restoreIdeas() {
   const repo = process.env.GITHUB_REPO || 'LeKurox2004/spielhalle';
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const r = await fetch(`https://api.github.com/repos/${repo}/contents/vorschlaege.json?ref=daten`, {
-        headers: { Accept: 'application/vnd.github.raw', 'User-Agent': 'spielhalle' }, signal: AbortSignal.timeout(10000),
-      });
-      if (r.status === 404) { ideasReady = true; return; }
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const list = await r.json();
-      if (!Array.isArray(list)) { ideasReady = true; return; }
-      const have = new Set(ideas.map(i => i.id));
-      const ok = list.filter(i => i && typeof i.id === 'string' && typeof i.text === 'string' && !have.has(i.id))
-        .map(i => ({ id: i.id, pid: String(i.pid || ''), name: String(i.name || 'Anonym').slice(0, 16), text: i.text.slice(0, 300), ts: +i.ts || Date.now(), likes: Array.isArray(i.likes) ? i.likes.map(String) : [] }));
-      ideas = [...ok, ...ideas].sort((a, b) => a.ts - b.ts);
-      console.log(`${ok.length} Spielideen aus der Sicherung geladen`);
-      ideasReady = true;
-      if (ok.length) { saveIdeas(); broadcastIdeas(); }
-      return;
-    } catch (e) { console.error('Ideen-Sicherung nicht ladbar:', e.message); await new Promise(r => setTimeout(r, 3000)); }
+  // 1. GitHub-API (immer aktuell, aber Limit pro IP), 2. raw.githubusercontent (kein Limit)
+  const sources = [
+    [`https://api.github.com/repos/${repo}/contents/vorschlaege.json?ref=daten`, { Accept: 'application/vnd.github.raw', 'User-Agent': 'spielhalle' }],
+    [`https://raw.githubusercontent.com/${repo}/daten/vorschlaege.json`, { 'User-Agent': 'spielhalle', 'Cache-Control': 'no-cache' }],
+  ];
+  // so lange probieren, bis es klappt (vorher wird die Sicherung nie überschrieben)
+  for (let attempt = 0; attempt < 120; attempt++) {
+    for (const [url, headers] of sources) {
+      try {
+        const r = await fetch(url + (url.includes('raw.') ? '?t=' + Date.now() : ''), { headers, signal: AbortSignal.timeout(10000) });
+        if (r.status === 404) { ideasReady = true; return; }
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const list = await r.json();
+        if (!Array.isArray(list)) throw new Error('keine Liste');
+        const have = new Set(ideas.map(i => i.id));
+        const ok = list.filter(i => i && typeof i.id === 'string' && typeof i.text === 'string' && !have.has(i.id))
+          .map(i => ({ id: i.id, pid: String(i.pid || ''), name: String(i.name || 'Anonym').slice(0, 16), text: i.text.slice(0, 300), ts: +i.ts || Date.now(), likes: Array.isArray(i.likes) ? i.likes.map(String) : [] }));
+        ideas = [...ok, ...ideas].sort((a, b) => a.ts - b.ts);
+        console.log(`${ok.length} Spielideen aus der Sicherung geladen (${url.includes('raw.') ? 'raw' : 'API'})`);
+        ideasReady = true;
+        if (ok.length) { saveIdeas(); broadcastIdeas(); }
+        return;
+      } catch (e) { console.error('Ideen-Sicherung nicht ladbar:', url.split('/')[2], e.message); }
+    }
+    await new Promise(r => setTimeout(r, attempt < 5 ? 5000 : 30000));
   }
 }
 function saveIdeas() {
