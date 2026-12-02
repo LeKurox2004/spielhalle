@@ -97,13 +97,18 @@ function botMove(g, me, level) {
   if (level === 'medium') { const top = first.filter(x => x.s >= first[0].s - 8); return pick(top).m; }
   // Schwer: 2 Züge (ich, Gegner); Experte: 3 Züge (ich, Gegner, ich)
   const beam1 = first.slice(0, level === 'expert' ? 14 : 22);
+  // Zeitlimit: der Gratis-Server ist langsam – lieber etwas weniger tief rechnen als alle anderen Runden aufhalten
+  const until = Date.now() + (level === 'expert' ? 350 : 250);
   let best = null, bestV = -Infinity;
   for (const a of beam1) {
+    if (Date.now() > until && best) break;
+    let cut = false;
     const replies = ranked(a.b, op, allMoves(a.b, op));
     let worst = Infinity;
     if (!replies.length) worst = 1e9;
     const beam2 = level === 'expert' ? replies.slice(0, 8) : replies;
     for (const r of beam2) {
+      if (Date.now() > until && best) { cut = true; break; }
       let v;
       if (level === 'expert') {
         const mine = allMoves(r.b, me);
@@ -113,6 +118,7 @@ function botMove(g, me, level) {
       } else v = evaluate(r.b, me);
       if (v < worst) worst = v;
     }
+    if (cut) break; // halb gerechnete Züge nicht nehmen
     worst += Math.random();
     if (worst > bestV) { bestV = worst; best = a.m; }
   }

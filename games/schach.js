@@ -276,7 +276,7 @@ function quiesce(s, alpha, beta, ctx, qd) {
 function botMove(g, level) {
   const s = g.s, ms = order(legal(s).slice());
   if (!ms.length) return null;
-  const cfg = { easy: [1, 220, 300], medium: [2, 40, 500], hard: [3, 8, 700], expert: [6, 0, 1000] }[level] || [2, 40, 800];
+  const cfg = { easy: [1, 220, 300], medium: [2, 40, 400], hard: [3, 8, 500], expert: [6, 0, 700] }[level] || [2, 40, 800];
   const [maxD, noise, limit] = cfg;
   // Mit Uhr: höchstens ein Zwanzigstel der Restzeit nachdenken
   const left = g.speed ? g.clock[g.cur] - (Date.now() - g.turnStart) : Infinity;
