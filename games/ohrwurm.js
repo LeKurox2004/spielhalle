@@ -200,8 +200,9 @@ class Game {
   constructor(seats, settings, meta = {}) {
     this.id = Math.random().toString(36).slice(2, 10);
     this.settings = settings;
-    this.host = meta.host || seats[0].pid;
-    this.players = seats.map((s, i) => ({ pid: s.pid, name: s.name, color: COLORS[i % COLORS.length], score: 0 }));
+    // Tipps & Punkte hängen am Platz (key), nicht an der Person – so klappt auch Platz-Übernahme
+    this.players = seats.map((s, i) => ({ pid: s.pid, key: 'k' + i, name: s.name, color: COLORS[i % COLORS.length], score: 0 }));
+    this.hostIdx = Math.max(0, this.players.findIndex(p => p.pid === meta.host));
     this.cur = 0; this.winner = null; this.log = []; this.fx = [];
     this.round = 0; this.song = null; this.guesses = {}; this.results = {}; this.base = {};
     this.used = new Set(); this.endMsg = ''; this.deadline = null;
@@ -214,8 +215,8 @@ class Game {
     return LIB.filter(s => s.y >= f && s.y <= t && (this.settings.austro !== 'at' || s.at));
   }
   isHost(p) {
-    const h = this.players.find(x => x.pid === this.host);
-    return (h && this.players[p] === h) || !h || !this.online(this.host);
+    const h = this.players[this.hostIdx];
+    return p === this.hostIdx || !h || !this.online(h.pid);
   }
   async nextRound() {
     const token = ++this.token;
@@ -241,7 +242,7 @@ class Game {
         this.round++;
         this.phase = 'round';
         this.deadline = this.T ? Date.now() + this.T : null;
-        this.base = Object.fromEntries(this.players.map(p => [p.pid, p.score]));
+        this.base = Object.fromEntries(this.players.map(p => [p.key, p.score]));
         this.fx.push({ k: 'song' });
         this.dirty = true;
         return;
@@ -252,23 +253,23 @@ class Game {
   }
   allGuessed() {
     const on = this.players.filter(p => this.online(p.pid));
-    return on.length > 0 && on.every(p => this.guesses[p.pid]);
+    return on.length > 0 && on.every(p => this.guesses[p.key]);
   }
   reveal() {
     if (this.phase !== 'round') return;
     this.phase = 'reveal'; this.deadline = null; this.results = {};
     for (const p of this.players) {
-      const g = this.guesses[p.pid];
+      const g = this.guesses[p.key];
       if (!g) continue;
       if (this.song.mode === 'lyrics') {
-        this.results[p.pid] = g.choice >= 0 ? { m: 'choice', c: g.choice === this.song.ci }
+        this.results[p.key] = g.choice >= 0 ? { m: 'choice', c: g.choice === this.song.ci }
           : { m: 'lyrics', t: titleOk(g.title, this.song.t), a: artistOk(g.artist, this.song.a), y: 0 };
-      } else this.results[p.pid] = { m: 'music', t: titleOk(g.title, this.song.t), a: artistOk(g.artist, this.song.a), y: yearPts(g.year, this.song.y) };
+      } else this.results[p.key] = { m: 'music', t: titleOk(g.title, this.song.t), a: artistOk(g.artist, this.song.a), y: yearPts(g.year, this.song.y) };
     }
     this.rescore();
     this.fx.push({ k: 'reveal' });
   }
-  rescore() { for (const p of this.players) p.score = (this.base[p.pid] || 0) + ptsOf(this.results[p.pid]); }
+  rescore() { for (const p of this.players) p.score = (this.base[p.key] || 0) + ptsOf(this.results[p.key]); }
   end() {
     this.token++;
     this.phase = 'ended'; this.deadline = null;
@@ -281,7 +282,7 @@ class Game {
   act(p, m) {
     if (p < 0) return 'Du schaust nur zu';
     if (this.phase === 'ended') return 'Das Spiel ist vorbei';
-    const pid = this.players[p].pid;
+    const pid = this.players[p].key;
     switch (m.a) {
       case 'guess': {
         if (this.phase !== 'round') return 'Gerade wird nicht geraten';
@@ -298,7 +299,7 @@ class Game {
         this.nextRound(); return null;
       case 'toggle': {
         if (!this.isHost(p) || this.phase !== 'reveal') return 'Nur der Host';
-        const t = this.players[m.i | 0], r = t && this.results[t.pid];
+        const t = this.players[m.i | 0], r = t && this.results[t.key];
         if (!r || !['t', 'a', 'y', 'c'].includes(m.f)) return null;
         if (m.f === 'y') r.y = (r.y + 1) % 4; else r[m.f] = !r[m.f];
         this.rescore(); return null;
@@ -320,6 +321,7 @@ class Game {
     return d;
   }
   fxFor() { return this.fx; }
+  addLog(p, m) { this.log.push({ p, m, ts: Date.now() }); if (this.log.length > 100) this.log.splice(0, 50); }
   view(i, online) {
     this.online = online;
     const show = this.phase === 'reveal' || this.phase === 'ended';
@@ -328,12 +330,12 @@ class Game {
       id: this.id, me: i, cur: -1, phase: this.phase, winner: this.winner, round: this.round, endMsg: this.endMsg,
       deadline: this.deadline, T: this.T, log: [], host: i >= 0 && this.isHost(i),
       settings: { mode: this.settings.mode, target: this.settings.target, audio: this.settings.audio, era: ERAS[this.settings.era] || ERAS.alle },
-      players: this.players.map(p => ({ name: p.name, color: p.color, online: online(p.pid), score: p.score, guessed: !!this.guesses[p.pid], host: p.pid === this.host })),
+      players: this.players.map((p, k) => ({ name: p.name, color: p.color, online: online(p.pid), score: p.score, guessed: !!this.guesses[p.key], host: k === this.hostIdx })),
       song: s ? (show ? { t: s.t, a: s.a, y: s.y, art: s.art, url: s.url, mode: s.mode, lyr: s.lyr, choices: s.choices, ci: s.ci }
         : { url: s.mode === 'lyrics' ? '' : s.url, mode: s.mode, lyr: s.lyr, choices: s.choices }) : null,
-      mine: me ? this.guesses[me.pid] || null : null,
-      guesses: show ? this.players.map(p => this.guesses[p.pid] || null) : null,
-      results: show ? this.players.map(p => this.results[p.pid] || null) : null,
+      mine: me ? this.guesses[me.key] || null : null,
+      guesses: show ? this.players.map(p => this.guesses[p.key] || null) : null,
+      results: show ? this.players.map(p => this.results[p.key] || null) : null,
       pts: { title: P_TITLE, artist: P_ARTIST, lyr: P_LYR, choice: P_CHOICE },
     };
   }

@@ -215,9 +215,12 @@ class Game {
   act(p, m) {
     if (p < 0) return 'Du spielst nicht mit';
     if (this.phase === 'ended') return 'Das Spiel ist vorbei';
+    if (!m || typeof m.a !== 'string' || !Object.prototype.hasOwnProperty.call(Game.prototype, 'a_' + m.a)) return 'Unbekannte Aktion';
     const f = this['a_' + m.a];
-    if (typeof f !== 'function') return 'Unbekannte Aktion';
-    const err = f.call(this, p, m || {});
+    // Feld-, Kanten- und Spieler-Nummern müssen echte Zahlen im gültigen Bereich sein
+    const lim = { v: this.B.vertices.length, e: this.B.edges.length, h: this.B.hexes.length, to: this.players.length }; // 't' ist beim Browser der Nachrichtentyp
+    for (const k in lim) if (m[k] !== undefined && !(Number.isInteger(m[k]) && m[k] >= 0 && m[k] < lim[k])) return 'Ungültiger Zug';
+    const err = f.call(this, p, m);
     if (!err) this.checkWin();
     return err || null;
   }
