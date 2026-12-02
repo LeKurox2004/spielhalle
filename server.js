@@ -10,14 +10,23 @@ const PORT = process.env.PORT || 3000;
 const PUB = path.join(__dirname, 'public');
 const DATA = path.join(__dirname, 'data');
 const IDEAS_FILE = path.join(DATA, 'vorschlaege.json');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
+// Spiele, die als eigene Seite laufen (eigene Lobby, eigenes Netzwerk)
+const LINKED_GAMES = [{ id: 'ohrwurm', name: 'Ohrwurm', href: '/ohrwurm/', tag: 'Hits & Lyrics raten' }];
 
 // ---------- Statische Dateien ----------
 const server = http.createServer((req, res) => {
-  let p = decodeURIComponent(req.url.split('?')[0]);
-  if (p === '/') p = '/index.html';
-  const f = path.normalize(path.join(PUB, p));
-  if (!f.startsWith(PUB)) { res.writeHead(403); return res.end(); }
+  const [rawPath, query] = req.url.split('?');
+  let p;
+  try { p = decodeURIComponent(rawPath); } catch { res.writeHead(400); return res.end(); }
+  const f0 = path.normalize(path.join(PUB, p));
+  if (!f0.startsWith(PUB)) { res.writeHead(403); return res.end(); }
+  // Ordner ohne Schrägstrich (z. B. /ohrwurm) -> weiterleiten, damit relative Pfade stimmen
+  if (!p.endsWith('/') && fs.existsSync(f0) && fs.statSync(f0).isDirectory()) {
+    res.writeHead(301, { Location: rawPath + '/' + (query ? '?' + query : '') });
+    return res.end();
+  }
+  const f = p.endsWith('/') ? path.join(f0, 'index.html') : f0;
   fs.readFile(f, (e, d) => {
     if (e) { res.writeHead(404); return res.end('404'); }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
@@ -276,13 +285,13 @@ wss.on('connection', ws => {
         user = { token: newId(16), pid: newId(6), name: '', ws: null, roomId: null };
         users.set(user.token, user); byPid.set(user.pid, user);
       }
-      if (user.ws && user.ws !== ws) { try { user.ws.close(); } catch {} }
+      if (user.ws && user.ws !== ws) { send(user.ws, { t: 'replaced' }); try { user.ws.close(); } catch {} }
       user.ws = ws;
       const n = cleanText(m.name, 16);
       if (n) user.name = n;
       send(ws, {
         t: 'welcome', token: user.token, pid: user.pid, name: user.name, now: Date.now(),
-        games: Object.values(GAMES).map(G => ({ id: G.id, name: G.name, maps: G.MAP_INFO })),
+        games: [...Object.values(GAMES).map(G => ({ id: G.id, name: G.name, maps: G.MAP_INFO })), ...LINKED_GAMES],
       });
       send(ws, { t: 'ideas', list: ideas.slice(-100) });
       const r = rooms.get(user.roomId);

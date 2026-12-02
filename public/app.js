@@ -74,12 +74,24 @@ function requireName() {
 /* ================= Verbindung ================= */
 function connect() {
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  const conn = $('#conn');
+  conn.textContent = 'Verbindung wird hergestellt…'; conn.onclick = null; conn.classList.remove('click');
   ws.onopen = () => {
-    $('#conn').classList.add('hidden');
+    conn.classList.add('hidden');
     send({ t: 'hello', token: localStorage.getItem('token'), name: myName() });
   };
   ws.onmessage = e => { try { onMsg(JSON.parse(e.data)); } catch (err) { console.error(err); } };
-  ws.onclose = () => { $('#conn').classList.remove('hidden'); setTimeout(connect, 1500); };
+  ws.onclose = () => {
+    conn.classList.remove('hidden');
+    if (S.replaced) {
+      // In einem anderen Tab/Gerät geöffnet: nicht gegenseitig rauswerfen
+      conn.textContent = 'In einem anderen Tab geöffnet · Hier weiterspielen';
+      conn.classList.add('click');
+      conn.onclick = () => { S.replaced = false; connect(); };
+      return;
+    }
+    setTimeout(connect, 1500);
+  };
 }
 const send = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 const doAct = (a, extra = {}) => send({ t: 'act', a, ...extra });
@@ -104,6 +116,7 @@ function onMsg(m) {
       break;
     }
     case 'error': toast(m.msg, 'err'); SFX.play('error'); break;
+    case 'replaced': S.replaced = true; break;
   }
 }
 function saveView() { localStorage.setItem('view', S.view); if (S.gameType) localStorage.setItem('gameType', S.gameType); }
@@ -111,7 +124,7 @@ function saveView() { localStorage.setItem('view', S.view); if (S.gameType) loca
 /* ================= Router ================= */
 function screenName() {
   if (S.room) return S.room.game ? 'game' : 'lobby';
-  if (S.view === 'lobbies' && S.games.some(g => g.id === S.gameType)) return 'lobbies';
+  if (S.view === 'lobbies' && S.games.some(g => g.id === S.gameType && !g.href)) return 'lobbies';
   return 'hub';
 }
 function render() {
@@ -168,6 +181,7 @@ MOUNT.hub = () => {
     <section class="hub-games">
       <h2 class="sec-title">Spiele</h2>
       <div class="game-grid" id="gameGrid"></div>
+      ${isStandalone() ? '' : `<button class="install-btn" id="installBtn">${icon('ui-phone')}<span>Als App auf den Startbildschirm</span></button>`}
     </section>
     <section class="card hub-ideas">
       <h2 class="sec-title">Was sollen wir noch spielen?</h2>
@@ -186,8 +200,10 @@ MOUNT.hub = () => {
     if (!requireName()) return;
     send({ t: 'idea', text: v }); $('#ideaIn').value = ''; SFX.play('click');
   };
+  const ib = $('#installBtn'); if (ib) ib.onclick = () => { SFX.play('click'); installApp(); };
   $('#ideaIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#ideaForm').requestSubmit(); } });
   $('#gameGrid').onclick = e => {
+    if (e.target.closest('[data-link]')) { SFX.play('click'); return; }
     const t = e.target.closest('[data-game]'); if (!t) return;
     SFX.play('click'); S.view = 'lobbies'; S.gameType = t.dataset.game; saveView(); render();
   };
@@ -199,6 +215,11 @@ MOUNT.hub = () => {
 };
 UPDATE.hub = () => {
   $('#gameGrid').innerHTML = S.games.map(g => {
+    if (g.href) return `<a class="game-tile linked" href="${esc(g.href)}" data-link="1">
+      <div class="gt-art"><img src="${esc(g.href)}icon-512.png" alt=""></div>
+      <div class="gt-body"><div class="gt-name">${esc(g.name)}</div>
+      <div class="gt-stats"><span>${esc(g.tag || '')}</span></div></div>
+      <span class="gt-go">Spielen</span></a>`;
     const ls = S.lobbies.filter(l => l.gameType === g.id);
     const players = ls.reduce((s, l) => s + l.online, 0);
     const open = ls.filter(l => l.status === 'lobby').length;
@@ -229,6 +250,41 @@ function updateIdeas() {
         ${i.pid === S.pid ? `<button class="del" data-del="${i.id}" title="Löschen">${icon('ui-trash')}</button>` : ''}
       </div></div>`;
   }).join('') : `<div class="empty">Noch keine Vorschläge</div>`;
+}
+
+/* ================= Als App installieren ================= */
+let installEvt = null;
+function isStandalone() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+window.addEventListener('appinstalled', () => {
+  installEvt = null; toast('Spielhalle ist jetzt am Startbildschirm', 'ok');
+  const b = $('#installBtn'); if (b) b.remove();
+});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('/sw.js').catch(() => {});
+function installApp() {
+  if (installEvt) {
+    installEvt.prompt();
+    installEvt.userChoice.finally(() => { installEvt = null; });
+    return;
+  }
+  const ua = navigator.userAgent;
+  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(ua);
+  const share = `<span class="kbd">${icon('ui-share')}</span>`;
+  const steps = ios
+    ? [`Unten (oder oben) auf ${share} <b>Teilen</b> tippen`, 'Nach unten scrollen und <b>„Zum Home-Bildschirm“</b> wählen', 'Rechts oben auf <b>„Hinzufügen“</b> tippen']
+    : android
+      ? ['Rechts oben auf das Menü <span class="kbd">⋮</span> tippen', '<b>„App installieren“</b> oder <b>„Zum Startbildschirm hinzufügen“</b> wählen', 'Mit <b>„Installieren“</b> bestätigen']
+      : ['In der Adressleiste rechts auf das <b>Installieren-Symbol</b> klicken', 'Oder im Browser-Menü <b>„App installieren“</b> wählen', `Am Handy einfach <b>${esc(location.host)}</b> öffnen und hier tippen`];
+  const wrap = document.createElement('div');
+  wrap.className = 'sheet-wrap';
+  wrap.innerHTML = `<div class="sheet">
+    <img src="/icon-192.png" alt="" class="sheet-icon">
+    <h2>Spielhalle als App</h2>
+    <ol>${steps.map(s => `<li>${s}</li>`).join('')}</ol>
+    <button class="btn primary" data-close>Alles klar</button></div>`;
+  wrap.onclick = e => { if (e.target === wrap || e.target.closest('[data-close]')) { SFX.play('click'); wrap.remove(); } };
+  document.body.appendChild(wrap);
 }
 
 /* ================= Lobbyliste eines Spiels ================= */

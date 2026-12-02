@@ -68,6 +68,8 @@
     sym('ui-fit', `<path d="M-12 -4 V-12 H-4 M4 -12 H12 V-4 M12 4 V12 H4 M-4 12 H-12 V4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`),
     sym('ui-send', `<path d="M-13 -11 L14 0 L-13 11 L-8 0Z" fill="currentColor"/>`),
     sym('ui-trash', `<path d="M-9 -7 H9 L7 12 H-7Z M-12 -9 H12 M-4 -13 H4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`),
+    sym('ui-phone', `<rect x="-9" y="-16" width="18" height="32" rx="4" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M-3 11 H3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M0 -9 V3 M-4.5 -1.5 L0 3 L4.5 -1.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`),
+    sym('ui-share', `<path d="M0 -15 V4 M-6 -9 L0 -15 L6 -9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6 -4 H-10 V14 H10 V-4 H6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>`),
     sym('ui-users', `<circle cx="-5" cy="-5" r="5" fill="currentColor"/><path d="M-15 12 Q-15 2 -5 2 Q5 2 5 12Z" fill="currentColor"/><circle cx="8" cy="-3" r="4" fill="currentColor" opacity=".6"/><path d="M4 12 Q5 4 8 4 Q15 4 15 12Z" fill="currentColor" opacity=".6"/>`),
   ];
   document.getElementById('symbols').innerHTML = S.join('');
