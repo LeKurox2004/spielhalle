@@ -5,7 +5,8 @@ const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
-const GAMES = { inselreich: require('./games/inselreich') };
+const GAMES = {};
+for (const g of ['inselreich', 'vier', 'ludo', 'murmel']) { const G = require('./games/' + g); GAMES[G.id] = G; }
 const PORT = process.env.PORT || 3000;
 const PUB = path.join(__dirname, 'public');
 const DATA = path.join(__dirname, 'data');
@@ -52,8 +53,9 @@ const isOnline = u => !!(u && u.ws && u.ws.readyState === 1);
 const present = (pid, room) => { const u = byPid.get(pid); return isOnline(u) && u.roomId === room.id; };
 const err = (u, msg) => send(u.ws, { t: 'error', msg });
 
-function teamCount(r) { return Math.max(2, Math.ceil(r.members.length / r.settings.teamSize)); }
+function teamCount(r) { return r.settings.teamSize ? Math.max(2, Math.ceil(r.members.length / r.settings.teamSize)) : 2; }
 function balancedTeam(r, extra = 0) {
+  if (!r.settings.teamSize) return 0;
   const n = Math.max(2, Math.ceil((r.members.length + extra) / r.settings.teamSize));
   const cnt = new Array(n).fill(0);
   r.members.forEach(pid => { const t = r.teams[pid]; if (t < n) cnt[t]++; });
@@ -206,12 +208,8 @@ function handle(u, m) {
       break;
     case 'settings': {
       if (!room || room.host !== u.pid || room.game) return;
-      const G = GAMES[room.gameType], s = room.settings, n = m.settings || {};
-      if (G.MAP_IDS.includes(n.map)) s.map = n.map;
-      if (['solo', 'teams'].includes(n.mode)) s.mode = n.mode;
-      if ([2, 3].includes(n.teamSize)) s.teamSize = n.teamSize;
-      if (Number.isInteger(n.vp) && n.vp >= 3 && n.vp <= 30) s.vp = n.vp;
-      if ([0, 30, 45, 60, 90, 120, 180, 300].includes(n.turnTime)) s.turnTime = n.turnTime;
+      const G = GAMES[room.gameType];
+      room.settings = G.sanitize(room.settings, m.settings && typeof m.settings === 'object' ? m.settings : {});
       const tc = teamCount(room);
       room.members.forEach(pid => { if ((room.teams[pid] || 0) >= tc) room.teams[pid] = balancedTeam(room); });
       syncRoom(room); broadcastLobbies();
@@ -236,9 +234,11 @@ function handle(u, m) {
     case 'start': {
       if (!room || room.host !== u.pid || room.game) return;
       const here = room.members.filter(pid => present(pid, room));
-      room.members = here;
       const G = GAMES[room.gameType];
-      const seats = here.map(pid => ({ pid, name: byPid.get(pid).name, team: room.teams[pid] || 0 }));
+      if (here.length < G.minPlayers) return err(u, `Mindestens ${G.minPlayers} Spieler`);
+      room.members = here;
+      // Wer über der Spielerzahl liegt, schaut zu
+      const seats = here.slice(0, G.maxPlayers).map(pid => ({ pid, name: byPid.get(pid).name, team: room.teams[pid] || 0 }));
       room.game = new G.Game(seats, { ...room.settings });
       syncRoom(room); broadcastLobbies();
       break;
@@ -291,7 +291,10 @@ wss.on('connection', ws => {
       if (n) user.name = n;
       send(ws, {
         t: 'welcome', token: user.token, pid: user.pid, name: user.name, now: Date.now(),
-        games: [...Object.values(GAMES).map(G => ({ id: G.id, name: G.name, maps: G.MAP_INFO })), ...LINKED_GAMES],
+        games: [...Object.values(GAMES).map(G => ({
+          id: G.id, name: G.name, tag: G.tag, maps: G.MAP_INFO, settings: G.SETTINGS,
+          minPlayers: G.minPlayers, maxPlayers: G.maxPlayers,
+        })), ...LINKED_GAMES],
       });
       send(ws, { t: 'ideas', list: ideas.slice(-100) });
       const r = rooms.get(user.roomId);

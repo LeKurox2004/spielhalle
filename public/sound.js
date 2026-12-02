@@ -75,6 +75,16 @@ const SFX = (() => {
       chord([784, 988, 1175, 1568], { at: 0.55, vol: 0.14, dur: 0.7, gap: 0.04, type: 'triangle' });
     },
     join: () => chord([660, 880], { vol: 0.08, dur: 0.15 }),
+    drop: () => {
+      tone(900, 0.28, { type: 'sine', vol: 0.06, slide: -650 });
+      noise(0.07, { at: 0.26, freq: 700, vol: 0.4, q: 2 }); tone(140, 0.12, { at: 0.26, type: 'triangle', vol: 0.3, slide: -40 });
+      noise(0.04, { at: 0.36, freq: 900, vol: 0.15, q: 2 });
+    },
+    step: () => { tone(520 + Math.random() * 80, 0.05, { type: 'triangle', vol: 0.09 }); noise(0.03, { freq: 2500, vol: 0.08, q: 3 }); },
+    capture: () => { tone(330, 0.12, { type: 'square', vol: 0.07, slide: 200 }); tone(200, 0.35, { at: 0.1, type: 'sawtooth', vol: 0.08, slide: -120 }); noise(0.15, { at: 0.05, freq: 400, vol: 0.25 }); },
+    marble: () => { tone(1900, 0.06, { vol: 0.12 }); tone(2600, 0.05, { at: 0.012, vol: 0.06 }); noise(0.03, { freq: 4000, vol: 0.12, q: 5 }); },
+    push: () => { [0, 0.05, 0.1].forEach((t, i) => { tone(1700 - i * 200, 0.06, { at: t, vol: 0.11 }); noise(0.03, { at: t, freq: 3500, vol: 0.1, q: 5 }); }); },
+    out: () => { tone(500, 0.45, { type: 'triangle', vol: 0.12, slide: -380 }); noise(0.12, { at: 0.4, freq: 300, vol: 0.3, type: 'lowpass' }); },
     msg: () => tone(1320, 0.08, { vol: 0.05 }),
   };
   return {

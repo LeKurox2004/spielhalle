@@ -696,5 +696,15 @@ module.exports = {
   name: 'Inselreich',
   Game, MAP_INFO,
   MAP_IDS: MAPS.map(m => m.id),
+  tag: 'Siedeln, handeln, bauen', minPlayers: 1, maxPlayers: 99,
   defaultSettings: () => ({ map: 'auto', mode: 'solo', teamSize: 2, vp: 10, turnTime: 90 }),
+  sanitize(cur, n) {
+    const s = { ...cur };
+    if (MAPS.some(m => m.id === n.map)) s.map = n.map;
+    if (['solo', 'teams'].includes(n.mode)) s.mode = n.mode;
+    if ([2, 3].includes(n.teamSize)) s.teamSize = n.teamSize;
+    if (Number.isInteger(n.vp) && n.vp >= 3 && n.vp <= 30) s.vp = n.vp;
+    if ([0, 30, 45, 60, 90, 120, 180, 300].includes(n.turnTime)) s.turnTime = n.turnTime;
+    return s;
+  },
 };

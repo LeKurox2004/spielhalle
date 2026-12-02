@@ -123,7 +123,7 @@ function saveView() { localStorage.setItem('view', S.view); if (S.gameType) loca
 
 /* ================= Router ================= */
 function screenName() {
-  if (S.room) return S.room.game ? 'game' : 'lobby';
+  if (S.room) return S.room.game ? (S.room.gameType === 'inselreich' ? 'game' : 'bg-' + S.room.gameType) : 'lobby';
   if (S.view === 'lobbies' && S.games.some(g => g.id === S.gameType && !g.href)) return 'lobbies';
   return 'hub';
 }
@@ -132,10 +132,10 @@ function render() {
   const sc = screenName();
   if (sc !== S.screen) {
     S.screen = sc; S.modal = null; S.mode = null;
-    app.className = 'scr-' + sc; app.innerHTML = '';
-    MOUNT[sc]();
+    app.className = 'scr-' + (sc.startsWith('bg-') ? 'game' : sc); app.innerHTML = '';
+    MOUNT[sc.startsWith('bg-') ? 'bg' : sc]();
   }
-  UPDATE[sc]();
+  UPDATE[sc.startsWith('bg-') ? 'bg' : sc]();
 }
 
 /* ================= Topbar ================= */
@@ -171,6 +171,7 @@ function bindSound() {
 
 /* ================= Hauptmenü ================= */
 function gameArt(g) {
+  if (typeof GAME_ART !== 'undefined' && GAME_ART[g.id]) return GAME_ART[g.id]();
   const prev = g.maps && (g.maps.find(m => m.id === 'klassisch') || g.maps[0]);
   return prev ? mapPreviewSVG(prev.preview, 'art') : '';
 }
@@ -319,7 +320,7 @@ UPDATE.lobbies = () => {
   const g = S.games.find(x => x.id === S.gameType);
   const ls = S.lobbies.filter(l => l.gameType === S.gameType)
     .sort((a, b) => (b.mine - a.mine) || ((a.status === 'lobby' ? 0 : 1) - (b.status === 'lobby' ? 0 : 1)));
-  const mapName = id => (g.maps.find(m => m.id === id) || {}).name || id;
+  const mapName = id => g.maps ? ((g.maps.find(m => m.id === id) || {}).name || id) : '';
   const status = { lobby: ['Wartet', 'wait'], game: ['Läuft', 'run'], ended: ['Beendet', 'end'] };
   $('#lobbyList').innerHTML = ls.length ? ls.map(l => {
     const [st, cls] = status[l.status];
@@ -331,7 +332,7 @@ UPDATE.lobbies = () => {
     return `<div class="lobby-item ${l.mine ? 'mine' : ''}">
       <div class="li-main">
         <div class="li-name">${esc(l.name)}</div>
-        <div class="li-sub"><span>${esc(l.host)}</span><span class="dot-sep"></span><span>${icon('ui-users')} ${l.n}</span><span class="dot-sep"></span><span>${esc(mapName(l.map))}</span>${l.mode === 'teams' ? '<span class="dot-sep"></span><span>Teams</span>' : ''}</div>
+        <div class="li-sub"><span>${esc(l.host)}</span><span class="dot-sep"></span><span>${icon('ui-users')} ${l.n}</span>${mapName(l.map) ? `<span class="dot-sep"></span><span>${esc(mapName(l.map))}</span>` : ''}${l.mode === 'teams' ? '<span class="dot-sep"></span><span>Teams</span>' : ''}</div>
         ${free.length && l.status === 'game' ? `<div class="seats">${free.map(s => `<button class="seat" data-join="${l.id}" data-seat="${s.i}"><i style="background:${s.color}"></i>Als ${esc(s.name)} weiterspielen</button>`).join('')}</div>` : ''}
       </div>
       <span class="pill ${cls}">${st}</span>
@@ -366,6 +367,9 @@ MOUNT.lobby = () => {
       </div>
     </section>
     <section class="card room-settings">
+      ${g.id !== 'inselreich' ? `<div class="gen-head">${gameArt(g)}<div><h2>${esc(g.name)}</h2><span>${esc(g.tag || '')}</span></div></div>
+      <div class="set-grid gen">${(g.settings || []).map((it, si) => `<div class="set-block wide"><h3>${esc(it.label)}</h3>
+        <div class="seg" data-si="${si}">${it.options.map((o, oi) => `<button data-si="${si}" data-oi="${oi}">${esc(o[1])}</button>`).join('')}</div></div>`).join('')}</div>` : `
       <div class="set-block"><h3>Karte</h3><div class="map-grid" id="mapGrid">${g.maps.map(m => `
         <button class="map-card" data-map="${m.id}">${m.id === 'auto' ? `<div class="auto-ico">${mapPreviewSVG(m.preview)}<span>A</span></div>` : mapPreviewSVG(m.preview)}
           <span class="mc-name">${esc(m.name)}</span><span class="mc-tag">${esc(m.tag)}</span></button>`).join('')}
@@ -376,19 +380,27 @@ MOUNT.lobby = () => {
         <div class="set-block"><h3>Siegpunkte</h3><div class="stepper" id="vpStep">
           <button data-vp="-1">${icon('ui-minus')}</button><b id="vpVal"></b><button data-vp="1">${icon('ui-plus')}</button></div></div>
         <div class="set-block wide"><h3>Zugzeit</h3><div class="seg" id="timeSeg">${TIMES.map(([v, l]) => `<button data-time="${v}">${l}</button>`).join('')}</div></div>
-      </div>
+      </div>`}
       <div class="start-row"><button class="btn primary big" id="startBtn">Spiel starten</button><div class="waiting" id="waiting">Warten auf den Host…</div></div>
     </section>
   </div>`;
   bindTopbar(() => send({ t: 'leave' }));
   const set = patch => { SFX.play('click'); send({ t: 'settings', settings: { ...S.room.settings, ...patch } }); };
-  $('#mapGrid').onclick = e => { const b = e.target.closest('[data-map]'); if (b && S.room.isHost) set({ map: b.dataset.map }); };
-  $('#modeSeg').onclick = e => {
-    const b = e.target.closest('[data-mode]'); if (!b || !S.room.isHost) return;
-    set({ mode: b.dataset.mode, teamSize: b.dataset.ts ? +b.dataset.ts : S.room.settings.teamSize });
-  };
-  $('#vpStep').onclick = e => { const b = e.target.closest('[data-vp]'); if (b && S.room.isHost) set({ vp: Math.max(3, Math.min(30, S.room.settings.vp + +b.dataset.vp)) }); };
-  $('#timeSeg').onclick = e => { const b = e.target.closest('[data-time]'); if (b && S.room.isHost) set({ turnTime: +b.dataset.time }); };
+  if (g.id === 'inselreich') {
+    $('#mapGrid').onclick = e => { const b = e.target.closest('[data-map]'); if (b && S.room.isHost) set({ map: b.dataset.map }); };
+    $('#modeSeg').onclick = e => {
+      const b = e.target.closest('[data-mode]'); if (!b || !S.room.isHost) return;
+      set({ mode: b.dataset.mode, teamSize: b.dataset.ts ? +b.dataset.ts : S.room.settings.teamSize });
+    };
+    $('#vpStep').onclick = e => { const b = e.target.closest('[data-vp]'); if (b && S.room.isHost) set({ vp: Math.max(3, Math.min(30, S.room.settings.vp + +b.dataset.vp)) }); };
+    $('#timeSeg').onclick = e => { const b = e.target.closest('[data-time]'); if (b && S.room.isHost) set({ turnTime: +b.dataset.time }); };
+  } else {
+    $('.set-grid.gen').onclick = e => {
+      const b = e.target.closest('[data-oi]'); if (!b || !S.room.isHost) return;
+      const it = g.settings[+b.dataset.si];
+      set({ [it.key]: it.options[+b.dataset.oi][0] });
+    };
+  }
   $('#startBtn').onclick = () => { SFX.play('click'); send({ t: 'start' }); };
   $('#memberList').onclick = e => {
     const t = e.target.closest('[data-team]'); if (t) { SFX.play('click'); send({ t: 'team', team: +t.dataset.team }); }
@@ -403,6 +415,7 @@ function memberChip(m) {
 }
 UPDATE.lobby = () => {
   const r = S.room, s = r.settings, host = r.isHost;
+  const gm = S.games.find(x => x.id === r.gameType) || {};
   $('#roomTitle').textContent = r.name;
   $('#roomCount').textContent = r.members.length + ' Spieler';
   if (s.mode === 'teams') {
@@ -414,14 +427,32 @@ UPDATE.lobby = () => {
         ${ms.map(memberChip).join('') || '<div class="team-empty"></div>'}</div>`);
     }
     $('#memberList').innerHTML = `<div class="teams">${cols.join('')}</div>${host ? `<button class="btn ghost sm" id="shuffleBtn">Teams mischen</button>` : ''}`;
-  } else $('#memberList').innerHTML = `<div class="members">${r.members.map(memberChip).join('')}</div>`;
-  document.querySelectorAll('#mapGrid [data-map]').forEach(b => { b.classList.toggle('on', b.dataset.map === s.map); b.disabled = !host; });
-  document.querySelectorAll('#modeSeg [data-mode]').forEach(b => {
-    b.classList.toggle('on', b.dataset.mode === s.mode && (s.mode === 'solo' || +b.dataset.ts === s.teamSize)); b.disabled = !host;
-  });
-  $('#vpVal').textContent = s.vp + (s.mode === 'teams' ? ' Team' : '');
-  document.querySelectorAll('#vpStep button').forEach(b => { b.disabled = !host; });
-  document.querySelectorAll('#timeSeg [data-time]').forEach(b => { b.classList.toggle('on', +b.dataset.time === s.turnTime); b.disabled = !host; });
+  } else {
+    // Wer über der Spielerzahl liegt, schaut zu (nur anwesende Spieler zählen beim Start)
+    let seat = 0;
+    $('#memberList').innerHTML = `<div class="members">${r.members.map(m => {
+      const watch = m.online && seat++ >= gm.maxPlayers;
+      return memberChip(m).replace('</div>', `${watch ? '<span class="watch">Zuschauer</span>' : ''}</div>`);
+    }).join('')}</div>`;
+  }
+  if (gm.id === 'inselreich') {
+    document.querySelectorAll('#mapGrid [data-map]').forEach(b => { b.classList.toggle('on', b.dataset.map === s.map); b.disabled = !host; });
+    document.querySelectorAll('#modeSeg [data-mode]').forEach(b => {
+      b.classList.toggle('on', b.dataset.mode === s.mode && (s.mode === 'solo' || +b.dataset.ts === s.teamSize)); b.disabled = !host;
+    });
+    $('#vpVal').textContent = s.vp + (s.mode === 'teams' ? ' Team' : '');
+    document.querySelectorAll('#vpStep button').forEach(b => { b.disabled = !host; });
+    document.querySelectorAll('#timeSeg [data-time]').forEach(b => { b.classList.toggle('on', +b.dataset.time === s.turnTime); b.disabled = !host; });
+  } else {
+    document.querySelectorAll('.set-grid.gen [data-oi]').forEach(b => {
+      const it = gm.settings[+b.dataset.si];
+      b.classList.toggle('on', it.options[+b.dataset.oi][0] === s[it.key]); b.disabled = !host;
+    });
+  }
+  const present = r.members.filter(m => m.online).length;
+  const enough = present >= gm.minPlayers;
+  $('#startBtn').disabled = !enough;
+  $('#startBtn').textContent = enough ? 'Spiel starten' : `Warte auf ${gm.minPlayers - present} ${gm.minPlayers - present === 1 ? 'Mitspieler' : 'Mitspieler'}…`;
   $('#startBtn').style.display = host ? '' : 'none';
   $('#waiting').style.display = host ? 'none' : '';
   renderChat($('#chatLog'), r.chat.map(c => ({ ...c, chat: !c.sys })), null);
@@ -742,6 +773,7 @@ function glowHexes(g, sum) {
 
 function handleFx(list) {
   const g = G(); if (!g) return;
+  if (S.room.gameType !== 'inselreich') return bgFx(list);
   for (const f of list) {
     const pn = f.p != null && g.players[f.p] ? g.players[f.p] : null;
     switch (f.k) {
