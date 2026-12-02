@@ -13,7 +13,7 @@ const DATA = path.join(__dirname, 'data');
 const IDEAS_FILE = path.join(DATA, 'vorschlaege.json');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 // Spiele, die als eigene Seite laufen (eigene Lobby, eigenes Netzwerk)
-const LINKED_GAMES = [{ id: 'ohrwurm', name: 'Ohrwurm', href: '/ohrwurm/', tag: 'Hits & Lyrics raten' }];
+const LINKED_GAMES = [{ id: 'ohrwurm', name: 'Ohrwurm', href: '/ohrwurm/', tag: 'Hits & Lyrics raten', cats: ['rate', 'gruppe'] }];
 
 // ---------- Version & Update-Hinweise ----------
 // Render setzt RENDER_GIT_COMMIT; lokal reicht die Startzeit
@@ -318,7 +318,7 @@ wss.on('connection', ws => {
         t: 'welcome', token: user.token, pid: user.pid, name: user.name, now: Date.now(),
         version: VERSION, pending: updatePending(),
         games: [...Object.values(GAMES).map(G => ({
-          id: G.id, name: G.name, tag: G.tag, maps: G.MAP_INFO, settings: G.SETTINGS,
+          id: G.id, name: G.name, tag: G.tag, cats: G.cats || [], maps: G.MAP_INFO, settings: G.SETTINGS,
           minPlayers: G.minPlayers, maxPlayers: G.maxPlayers,
         })), ...LINKED_GAMES],
       });

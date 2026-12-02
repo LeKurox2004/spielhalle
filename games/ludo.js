@@ -111,7 +111,7 @@ class Game extends BaseGame {
 }
 
 module.exports = {
-  id: 'ludo', name: 'Ludo', tag: '2–4 Spieler', minPlayers: 2, maxPlayers: 4,
+  id: 'ludo', name: 'Ludo', tag: '2–4 Spieler', minPlayers: 2, maxPlayers: 4, cats: ['klassiker', 'brett', 'gruppe'],
   Game, SETTINGS,
   defaultSettings: () => ({ capture: 'off', turnTime: 30 }),
   sanitize: (cur, input) => sanitizeBySpec(SETTINGS, cur, input),

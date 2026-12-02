@@ -777,3 +777,35 @@ h1, h2, h3, h4 { font-family: var(--head); margin: 0; font-weight: 600; letter-s
 .updbar.click:hover { background: rgba(60, 45, 10, .96); }
 .upd-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); flex: none; animation: breathe 1.2s infinite; box-shadow: 0 0 10px var(--accent); }
 .conn.maint { background: #2f2610; border-color: rgba(245, 185, 66, .6); color: var(--accent-2); }
+
+/* Kategorien im Hauptmenü */
+.hub-games { min-width: 0; }
+.cats { display: flex; flex-wrap: wrap; gap: 8px; margin: -2px 0 18px; padding: 2px 2px 6px; }
+@media (max-width: 760px) { .cats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -14px; padding-right: 14px; } }
+.cats::-webkit-scrollbar { display: none; }
+.cat {
+  flex: none; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 8px 0 15px; border-radius: 99px;
+  border: 1px solid var(--line-2); background: rgba(255, 255, 255, .05); color: var(--muted); font-weight: 600; font-size: 14px;
+  transition: background .15s, color .15s, border-color .15s, transform .15s;
+}
+.cat span {
+  min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; display: grid; place-items: center;
+  font-size: 12px; font-weight: 700; background: rgba(255, 255, 255, .08); color: var(--muted);
+}
+.cat:hover { color: var(--text); background: rgba(255, 255, 255, .09); transform: translateY(-1px); }
+.cat.on { background: linear-gradient(180deg, #ffd06e, #f0a42a); color: #3a2400; border-color: transparent; box-shadow: 0 6px 18px -8px rgba(245, 185, 66, .8); }
+.cat.on span { background: rgba(58, 36, 0, .15); color: #3a2400; }
+.cat.none:not(.on) { opacity: .55; }
+.game-grid .game-tile:nth-child(2) { animation-delay: .05s; }
+.game-grid .game-tile:nth-child(3) { animation-delay: .1s; }
+.game-grid .game-tile:nth-child(4) { animation-delay: .15s; }
+.game-grid .game-tile:nth-child(5) { animation-delay: .2s; }
+.game-grid .game-tile:nth-child(n+6) { animation-delay: .25s; }
+.game-grid.still .game-tile { animation: none; }
+.cat-empty {
+  grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 44px 20px;
+  border-radius: 20px; border: 1.5px dashed var(--line-2); color: var(--muted); animation: rise .4s both; text-align: center;
+}
+.cat-empty b { color: var(--text); font-family: var(--head); font-size: 20px; font-weight: 600; }
+.ce-ico { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: rgba(245, 185, 66, .12); color: var(--accent); }
+.ce-ico .i { width: 22px; height: 22px; }

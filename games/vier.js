@@ -62,7 +62,7 @@ class Game extends BaseGame {
 }
 
 module.exports = {
-  id: 'vier', name: 'Vier in einer Reihe', tag: '2 Spieler', minPlayers: 2, maxPlayers: 2,
+  id: 'vier', name: 'Vier in einer Reihe', tag: '2 Spieler', minPlayers: 2, maxPlayers: 2, cats: ['klassiker', 'brett', 'duo'],
   Game, SETTINGS,
   defaultSettings: () => ({ size: '7x6', need: 4, turnTime: 30 }),
   sanitize: (cur, input) => sanitizeBySpec(SETTINGS, cur, input),

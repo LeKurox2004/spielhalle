@@ -204,6 +204,7 @@ MOUNT.hub = () => {
   <div class="page hub">
     <section class="hub-games">
       <h2 class="sec-title">Spiele</h2>
+      <div class="cats" id="cats"></div>
       <div class="game-grid" id="gameGrid"></div>
       ${isStandalone() ? '' : `<button class="install-btn" id="installBtn">${icon('ui-phone')}<span>Als App auf den Startbildschirm</span></button>`}
     </section>
@@ -226,7 +227,17 @@ MOUNT.hub = () => {
   };
   const ib = $('#installBtn'); if (ib) ib.onclick = () => { SFX.play('click'); installApp(); };
   $('#ideaIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#ideaForm').requestSubmit(); } });
+  $('#cats').onclick = e => {
+    const c = e.target.closest('[data-cat]'); if (!c) return;
+    SFX.play('click'); S.cat = c.dataset.cat; localStorage.setItem('cat', S.cat); UPDATE.hub();
+  };
   $('#gameGrid').onclick = e => {
+    if (e.target.closest('[data-wish]')) {
+      SFX.play('click');
+      const i = $('#ideaIn'); i.value = e.target.closest('[data-wish]').dataset.wish + ': ';
+      i.scrollIntoView({ behavior: 'smooth', block: 'center' }); i.focus();
+      return;
+    }
     if (e.target.closest('[data-link]')) { SFX.play('click'); return; }
     const t = e.target.closest('[data-game]'); if (!t) return;
     SFX.play('click'); S.view = 'lobbies'; S.gameType = t.dataset.game; saveView(); render();
@@ -237,8 +248,22 @@ MOUNT.hub = () => {
   };
   updateIdeas();
 };
+const CATS = [['alle', 'Alle'], ['klassiker', 'Klassiker'], ['brett', 'Brettspiele'], ['rate', 'Ratespiele'], ['karten', 'Kartenspiele'],
+  ['gruppe', 'Gruppenspiele'], ['duo', 'Duo-Spiele'], ['solo', 'Singleplayer']];
+const CAT_WISH = { karten: 'Kartenspiel', solo: 'Singleplayer-Spiel', rate: 'Ratespiel', duo: 'Spiel für zwei', gruppe: 'Gruppenspiel', brett: 'Brettspiel', klassiker: 'Klassiker' };
 UPDATE.hub = () => {
-  $('#gameGrid').innerHTML = S.games.map(g => {
+  if (!CATS.some(c => c[0] === S.cat)) S.cat = localStorage.getItem('cat') || 'alle';
+  if (!CATS.some(c => c[0] === S.cat)) S.cat = 'alle';
+  const inCat = (g, c) => c === 'alle' || (g.cats || []).includes(c);
+  const catsHtml = CATS.map(([id, label]) => {
+    const n = S.games.filter(g => inCat(g, id)).length;
+    return `<button class="cat ${S.cat === id ? 'on' : ''} ${n ? '' : 'none'}" data-cat="${id}">${label}<span>${n}</span></button>`;
+  }).join('');
+  const ce = $('#cats');
+  if (ce.dataset.html !== catsHtml) { ce.innerHTML = catsHtml; ce.dataset.html = catsHtml; }
+  const list = S.games.filter(g => inCat(g, S.cat));
+  const grid = $('#gameGrid');
+  const html = list.length ? list.map(g => {
     if (g.href) return `<a class="game-tile linked" href="${esc(g.href)}" data-link="1">
       <div class="gt-art"><img src="${esc(g.href)}icon-512.png" alt=""></div>
       <div class="gt-body"><div class="gt-name">${esc(g.name)}</div>
@@ -252,7 +277,14 @@ UPDATE.hub = () => {
       <div class="gt-body"><div class="gt-name">${esc(g.name)}</div>
       <div class="gt-stats"><span>${open} ${open === 1 ? 'Lobby' : 'Lobbys'} offen</span><span class="dot-sep"></span><span>${players} online</span></div></div>
       <span class="gt-go">Spielen</span></button>`;
-  }).join('');
+  }).join('') : `<div class="cat-empty"><div class="ce-ico">${icon('ui-plus')}</div><b>Hier gibt's noch nichts</b>
+      <button class="btn primary" data-wish="${esc(CAT_WISH[S.cat] || 'Spiel')}">Spiel wünschen</button></div>`;
+  // Nur neu zeichnen, wenn sich etwas geändert hat (sonst springen die Animationen bei jedem Update)
+  if (grid.dataset.html !== html) {
+    const catChanged = grid.dataset.cat !== S.cat;
+    grid.innerHTML = html; grid.dataset.html = html; grid.dataset.cat = S.cat;
+    grid.classList.toggle('still', !catChanged);
+  }
 };
 function timeAgo(ts) {
   const s = (Date.now() - ts) / 1000;

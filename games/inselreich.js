@@ -696,7 +696,7 @@ module.exports = {
   name: 'Inselreich',
   Game, MAP_INFO,
   MAP_IDS: MAPS.map(m => m.id),
-  tag: 'Siedeln, handeln, bauen', minPlayers: 1, maxPlayers: 99,
+  tag: 'Siedeln, handeln, bauen', minPlayers: 1, maxPlayers: 99, cats: ['brett', 'gruppe', 'klassiker'],
   defaultSettings: () => ({ map: 'auto', mode: 'solo', teamSize: 2, vp: 10, turnTime: 90 }),
   sanitize(cur, n) {
     const s = { ...cur };
