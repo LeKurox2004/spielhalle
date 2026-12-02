@@ -43,6 +43,13 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({ version: VERSION, activeGames: activeGames(), online: onlineCount() }));
   }
+  // Spielideen zum Sichern (holt der Veröffentlichen-Ablauf kurz vor jedem Update)
+  if (rawPath === '/ideen.json') {
+    // Solange die alte Sicherung nicht geladen ist, nichts rausgeben – sonst würde sie mit einer leeren Liste überschrieben
+    if (!ideasReady) { res.writeHead(503); return res.end(); }
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify(ideas));
+  }
   let p;
   try { p = decodeURIComponent(rawPath); } catch { res.writeHead(400); return res.end(); }
   const f0 = path.normalize(path.join(PUB, p));
@@ -61,8 +68,31 @@ const server = http.createServer((req, res) => {
 });
 
 // ---------- Vorschläge ----------
-let ideas = [];
-try { ideas = JSON.parse(fs.readFileSync(IDEAS_FILE, 'utf8')); } catch { ideas = []; }
+let ideas = [], ideasReady = true;
+try { ideas = JSON.parse(fs.readFileSync(IDEAS_FILE, 'utf8')); } catch { ideas = []; ideasReady = false; restoreIdeas(); }
+// Nach einem Neustart (Render löscht dann alles) die Sicherung aus dem GitHub-Zweig "daten" laden
+async function restoreIdeas() {
+  const repo = process.env.GITHUB_REPO || 'LeKurox2004/spielhalle';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const r = await fetch(`https://api.github.com/repos/${repo}/contents/vorschlaege.json?ref=daten`, {
+        headers: { Accept: 'application/vnd.github.raw', 'User-Agent': 'spielhalle' }, signal: AbortSignal.timeout(10000),
+      });
+      if (r.status === 404) { ideasReady = true; return; }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const list = await r.json();
+      if (!Array.isArray(list)) { ideasReady = true; return; }
+      const have = new Set(ideas.map(i => i.id));
+      const ok = list.filter(i => i && typeof i.id === 'string' && typeof i.text === 'string' && !have.has(i.id))
+        .map(i => ({ id: i.id, pid: String(i.pid || ''), name: String(i.name || 'Anonym').slice(0, 16), text: i.text.slice(0, 300), ts: +i.ts || Date.now(), likes: Array.isArray(i.likes) ? i.likes.map(String) : [] }));
+      ideas = [...ok, ...ideas].sort((a, b) => a.ts - b.ts);
+      console.log(`${ok.length} Spielideen aus der Sicherung geladen`);
+      ideasReady = true;
+      if (ok.length) { saveIdeas(); broadcastIdeas(); }
+      return;
+    } catch (e) { console.error('Ideen-Sicherung nicht ladbar:', e.message); await new Promise(r => setTimeout(r, 3000)); }
+  }
+}
 function saveIdeas() {
   fs.mkdir(DATA, { recursive: true }, () => fs.writeFile(IDEAS_FILE, JSON.stringify(ideas, null, 1), () => {}));
 }

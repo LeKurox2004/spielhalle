@@ -11,6 +11,8 @@ on:
         description: 'Sofort veröffentlichen, auch wenn gerade gespielt wird'
         type: boolean
         default: false
+permissions:
+  contents: write   # für die Sicherung der Spielideen im Zweig "daten"
 concurrency:
   group: deploy
   cancel-in-progress: true
@@ -32,5 +34,19 @@ jobs:
             sleep 30
           done
           echo "45 min gewartet – veröffentliche trotzdem"
+      - name: Spielideen sichern (Zweig "daten")
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Holt die aktuellen Ideen von der Seite; klappt das nicht, bleibt die alte Sicherung stehen
+          if ! curl -fsS --max-time 60 "https://inselreich-spielhalle.onrender.com/ideen.json" -o ideen.json; then echo "Keine Ideen abrufbar – Sicherung bleibt"; exit 0; fi
+          if ! jq -e 'type == "array"' ideen.json > /dev/null; then echo "Antwort ist keine Liste – Sicherung bleibt"; exit 0; fi
+          echo "$(jq length ideen.json) Ideen gefunden"
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/contents/vorschlaege.json?ref=daten" -q .sha 2>/dev/null || true)
+          old=$(gh api -H "Accept: application/vnd.github.raw" "repos/$GITHUB_REPOSITORY/contents/vorschlaege.json?ref=daten" 2>/dev/null || echo '[]')
+          if [ "$(echo "$old" | jq -cS .)" = "$(jq -cS . ideen.json)" ]; then echo "Unverändert"; exit 0; fi
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/vorschlaege.json" \
+            -f message="Spielideen sichern" -f branch=daten -f content="$(base64 -w0 ideen.json)" ${sha:+-f sha=$sha} > /dev/null
+          echo "Gesichert"
       - name: Render-Deploy anstoßen
         run: curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK }}"
