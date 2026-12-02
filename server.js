@@ -118,6 +118,22 @@ function syncRoom(r) {
   }
   if (g) g.fx = [];
 }
+// Schließen darf der Host – oder jedes Mitglied, wenn der Host nicht mehr da ist
+function canClose(r, u) {
+  if (!r.members.includes(u.pid)) return false;
+  return r.host === u.pid || !present(r.host, r);
+}
+function closeRoom(r, by) {
+  rooms.delete(r.id);
+  for (const pid of r.members) {
+    const x = byPid.get(pid);
+    if (!x || x.roomId !== r.id) continue;
+    x.roomId = null;
+    send(x.ws, { t: 'room', room: null });
+    if (x !== by) send(x.ws, { t: 'closed', name: r.name });
+  }
+  broadcastLobbies();
+}
 function lobbyList(u) {
   return [...rooms.values()].map(r => ({
     id: r.id, gameType: r.gameType, name: r.name,
@@ -127,6 +143,7 @@ function lobbyList(u) {
     status: r.game ? (r.game.phase === 'ended' ? 'ended' : 'game') : 'lobby',
     map: r.settings.map, mode: r.settings.mode,
     mine: r.members.includes(u.pid),
+    canClose: canClose(r, u),
     seats: r.game ? r.game.players.map((p, i) => ({ i, name: p.name, color: p.color, online: present(p.pid, r) })) : null,
   }));
 }
@@ -189,7 +206,7 @@ function handle(u, m) {
       if (!G) return err(u, 'Unbekanntes Spiel');
       if (room) leave(u);
       const r = {
-        id: newId(4), gameType: m.gameType, name: cleanText(m.name, 30) || `${u.name}s Runde`,
+        id: newId(4), gameType: m.gameType, name: cleanText(m.name, 30) || (/[sßxz]$/i.test(u.name) ? `${u.name}' Runde` : `${u.name}s Runde`),
         host: u.pid, members: [u.pid], teams: { [u.pid]: 0 }, settings: G.defaultSettings(),
         game: null, chat: [], emptySince: null, bots: [],
       };
@@ -233,6 +250,13 @@ function handle(u, m) {
       u.roomId = r.id;
       r.chat.push({ sys: true, m: `${u.name} ist beigetreten`, ts: Date.now() });
       syncRoom(r); broadcastLobbies();
+      break;
+    }
+    case 'closeRoom': {
+      const r = rooms.get(m.id) || room;
+      if (!r) return;
+      if (!canClose(r, u)) return err(u, 'Nur der Host kann die Lobby schließen');
+      closeRoom(r, u);
       break;
     }
     case 'leave':

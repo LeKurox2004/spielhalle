@@ -128,6 +128,7 @@ function onMsg(m) {
     }
     case 'error': toast(m.msg, 'err'); SFX.play('error'); break;
     case 'replaced': S.replaced = true; break;
+    case 'closed': toast(`Die Lobby „${m.name}“ wurde geschlossen`); SFX.play('error'); break;
     case 'notice': if (!S.updReload) showUpdBar(m.pending ? null : false); break;
     case 'maintenance': S.maint = true; showUpdBar(false); break;
   }
@@ -365,6 +366,11 @@ MOUNT.lobbies = () => {
     send({ t: 'create', gameType: S.gameType, name: $('#roomName').value.trim() });
   };
   $('#lobbyList').onclick = e => {
+    const x = e.target.closest('[data-closeroom]');
+    if (x) {
+      if (confirm('Lobby schließen? Alle Mitspieler fliegen raus.')) { SFX.play('click'); send({ t: 'closeRoom', id: x.dataset.closeroom }); }
+      return;
+    }
     const b = e.target.closest('[data-join]'); if (!b) return;
     if (!requireName()) return;
     SFX.play('click');
@@ -392,6 +398,7 @@ UPDATE.lobbies = () => {
       </div>
       <span class="pill ${cls}">${st}</span>
       ${btn}
+      ${l.canClose ? `<button class="icon-btn close-room" data-closeroom="${l.id}" title="Lobby schließen">${icon('ui-trash')}</button>` : ''}
     </div>`;
   }).join('') : `<div class="empty card">Keine offenen Lobbys</div>`;
 };
@@ -414,7 +421,8 @@ MOUNT.lobby = () => {
   app.innerHTML = `${topbar(true)}
   <div class="page room">
     <section class="card room-players">
-      <div class="card-head"><h2 id="roomTitle"></h2><span class="pill" id="roomCount"></span></div>
+      <div class="card-head"><h2 id="roomTitle"></h2><span class="pill" id="roomCount"></span>
+        <button class="icon-btn close-room" id="closeRoomBtn" title="Lobby schließen">${icon('ui-trash')}</button></div>
       <div id="memberList"></div>
       <div id="botbar" class="botbar"></div>
       <div class="chat">
@@ -458,6 +466,9 @@ MOUNT.lobby = () => {
     };
   }
   $('#startBtn').onclick = () => { SFX.play('click'); send({ t: 'start' }); };
+  $('#closeRoomBtn').onclick = () => {
+    if (confirm('Lobby schließen? Alle Mitspieler fliegen raus.')) { SFX.play('click'); send({ t: 'closeRoom', id: S.room.id }); }
+  };
   $('#botbar').onclick = e => {
     const l = e.target.closest('[data-blv]');
     if (l) { SFX.play('click'); S.botLevel = l.dataset.blv; localStorage.setItem('botLevel', S.botLevel); UPDATE.lobby(); return; }
@@ -534,6 +545,7 @@ UPDATE.lobby = () => {
   $('#startBtn').disabled = !enough;
   $('#startBtn').textContent = enough ? 'Spiel starten' : `Warte auf ${gm.minPlayers - present} ${gm.minPlayers - present === 1 ? 'Mitspieler' : 'Mitspieler'}…`;
   $('#startBtn').style.display = host ? '' : 'none';
+  $('#closeRoomBtn').style.display = host ? '' : 'none';
   $('#waiting').style.display = host ? 'none' : '';
   renderChat($('#chatLog'), r.chat.map(c => ({ ...c, chat: !c.sys })), null);
 };

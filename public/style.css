@@ -697,27 +697,28 @@ h1, h2, h3, h4 { font-family: var(--head); margin: 0; font-weight: 600; letter-s
 .c4-wrap, .ludo-wrap, .murmel-wrap { container-type: size; }
 .c4-wrap { width: 100%; height: 100%; display: grid; place-items: center; }
 .c4 {
-  --cols: 7; --rows: 6; display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 0;
-  width: min(100cqw, calc((100cqh - 30px) * var(--cols) / (var(--rows) + .3))); max-width: 900px;
-  padding: 1.6% 1.2% 1.2%; border-radius: 22px; position: relative;
+  --cols: 7; --rows: 6; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 0;
+  width: 100%; width: min(100cqw, calc((100cqh - 30px) * var(--cols) / (var(--rows) + .3))); max-width: 900px;
+  padding: 10px 8px 8px; border-radius: 22px; position: relative; margin: 0 auto;
   background: linear-gradient(180deg, #3468e6, #2147b8); box-shadow: 0 30px 60px -24px rgba(0, 0, 0, .8), inset 0 2px 0 rgba(255, 255, 255, .25), inset 0 -6px 0 rgba(0, 0, 0, .2);
 }
 .c4::after { content: ''; position: absolute; left: -2%; right: -2%; bottom: -14px; height: 14px; border-radius: 0 0 14px 14px; background: #183a95; z-index: -1; }
-.c4-col { display: flex; flex-direction: column; position: relative; border-radius: 12px; transition: background .15s; }
+/* Bewusst ohne aspect-ratio/flex: Safari am iPhone rechnet das sonst falsch */
+.c4-col { display: block; min-width: 0; position: relative; border-radius: 12px; transition: background .15s; }
 .c4.mine .c4-col:not(.full) { cursor: pointer; }
 .c4.mine .c4-col:not(.full):hover { background: rgba(255, 255, 255, .08); }
-.c4-ghost { position: absolute; left: 10%; right: 10%; top: -0%; aspect-ratio: 1; transform: translateY(-110%); border-radius: 50%; background: var(--me); opacity: 0; transition: opacity .15s; pointer-events: none; }
+.c4-ghost { position: absolute; left: 10%; right: 10%; top: 0; height: 0; padding-top: 80%; transform: translateY(-110%); border-radius: 50%; background: var(--me); opacity: 0; transition: opacity .15s; pointer-events: none; }
 .c4.mine .c4-col:not(.full):hover .c4-ghost { opacity: .55; }
-.c4-cell { aspect-ratio: 1; padding: 9%; position: relative; }
+.c4-cell { position: relative; height: 0; padding-top: 100%; }
 .c4-cell::before { content: ''; position: absolute; inset: 9%; border-radius: 50%; background: #0c1a33; box-shadow: inset 0 5px 8px rgba(0, 0, 0, .55); }
 .disc {
-  position: relative; width: 100%; height: 100%; border-radius: 50%; z-index: 1;
+  position: absolute; inset: 9%; border-radius: 50%; z-index: 1;
   background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--col) 55%, #fff), var(--col) 55%, color-mix(in srgb, var(--col) 70%, #000));
   box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .2), inset 0 0 0 4px color-mix(in srgb, var(--col) 80%, #000);
 }
 .disc::after { content: ''; position: absolute; inset: 22%; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .25); }
 .disc.fall { animation: discFall calc(.18s + var(--fall) * .06s) cubic-bezier(.5, 0, 1, 1) both, discBounce .35s calc(.18s + var(--fall) * .06s) ease-out; }
-@keyframes discFall { from { transform: translateY(calc(var(--fall) * -112% - 80%)); } }
+@keyframes discFall { from { transform: translateY(calc(var(--fall) * -122% - 80%)); } }
 @keyframes discBounce { 30% { transform: translateY(-12%); } 60% { transform: translateY(0); } 80% { transform: translateY(-4%); } }
 .disc.win { animation: discWin 1s ease-in-out infinite; }
 @keyframes discWin { 50% { transform: scale(.82); box-shadow: 0 0 0 6px #fff, 0 0 24px 6px rgba(255, 255, 255, .7); } }
@@ -826,3 +827,10 @@ h1, h2, h3, h4 { font-family: var(--head); margin: 0; font-weight: 600; letter-s
 .rmbot { width: 26px; height: 26px; border-radius: 8px; border: 0; background: none; color: var(--muted); display: grid; place-items: center; }
 .rmbot:hover { background: rgba(255, 107, 107, .15); color: #ffb3b3; }
 .rmbot .i { width: 12px; height: 12px; }
+
+/* Lobby schließen */
+.card-head h2 { flex: 1; min-width: 0; }
+.close-room { width: 36px; height: 36px; flex: none; color: var(--muted); }
+.close-room .i { width: 16px; height: 16px; }
+.close-room:hover { background: rgba(255, 107, 107, .15); color: #ffb3b3; border-color: rgba(255, 107, 107, .35); }
+.lobby-item .close-room { margin-left: -6px; }
