@@ -153,9 +153,11 @@ function pickSnippet(text, title) {
   };
   const ok = [];
   for (let i = 1; i < lines.length - 1; i++) {
-    if (!hasTitle(lines[i]) && !hasTitle(lines[i + 1]) && (lines[i] + lines[i + 1]).length >= 30) ok.push(i);
+    const a = lines[i], b = lines[i + 1];
+    if (!hasTitle(a) && !hasTitle(b) && a.length >= 12 && b.length >= 12 && norm(a) !== norm(b) && (a + b).length >= 34) ok.push(i);
   }
-  const i = ok.length ? ok[rand(ok.length)] : 1 + rand(lines.length - 2);
+  if (!ok.length) return null;   // kein guter Ausschnitt → anderen Song nehmen
+  const i = ok[rand(ok.length)];
   return [lines[i], lines[i + 1]].map(l => maskTitle(l, title).slice(0, 120));
 }
 // 4 Antwortmöglichkeiten: richtiger Song + 3 ähnliche (gleiche Zeit, gleiche "Austro-ness")
