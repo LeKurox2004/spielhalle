@@ -1116,3 +1116,15 @@ button.ow-tg::after { content: " ⇄"; opacity: .55; }
 .zufall-ctl .seg button { flex: 1; }
 #rerollBtn .i { width: 18px; height: 18px; }
 @media (max-width: 760px) { .zufall { flex-direction: column; align-items: stretch; } .zufall-prev { width: 100%; height: 170px; } }
+/* Große und breite Bildschirme: Platz nutzen */
+@media (min-width: 1400px) {
+  .page.hub { max-width: min(96vw, 2600px); }
+  .page.room { max-width: min(94vw, 1900px); }
+  .page.lobbies { max-width: min(90vw, 1500px); }
+  .hub { grid-template-columns: 1fr clamp(360px, 22vw, 460px); gap: 32px; }
+  .game-grid { grid-template-columns: repeat(auto-fill, minmax(clamp(260px, 15vw, 380px), 1fr)); gap: 24px; }
+  .room { grid-template-columns: clamp(360px, 24vw, 460px) 1fr; }
+}
+/* Sehr große Bildschirme (z. B. 1440p/4K mit kleiner Skalierung): alles etwas größer */
+@media (min-width: 2200px) { html { zoom: 1.15; } }
+@media (min-width: 3000px) { html { zoom: 1.35; } }
