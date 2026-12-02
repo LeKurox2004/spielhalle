@@ -765,3 +765,15 @@ h1, h2, h3, h4 { font-family: var(--head); margin: 0; font-weight: 600; letter-s
 .mtarget { fill: rgba(245, 185, 66, .28); stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 5 4; cursor: pointer; animation: dash 1.2s linear infinite; }
 .mtarget.push { fill: rgba(255, 107, 107, .3); stroke: #ff6b6b; }
 .mtarget:hover { fill: rgba(245, 185, 66, .6); }
+
+/* Update-Hinweise */
+.updbar {
+  position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 150; max-width: calc(100vw - 24px);
+  display: flex; align-items: center; gap: 10px; padding: 9px 16px; border-radius: 99px;
+  background: rgba(40, 30, 8, .94); border: 1px solid rgba(245, 185, 66, .55); color: var(--accent-2);
+  font-weight: 600; font-size: 13px; box-shadow: var(--shadow); backdrop-filter: blur(8px); animation: toastIn .4s cubic-bezier(.2, 1.4, .4, 1);
+}
+.updbar.click { cursor: pointer; }
+.updbar.click:hover { background: rgba(60, 45, 10, .96); }
+.upd-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); flex: none; animation: breathe 1.2s infinite; box-shadow: 0 0 10px var(--accent); }
+.conn.maint { background: #2f2610; border-color: rgba(245, 185, 66, .6); color: var(--accent-2); }

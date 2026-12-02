@@ -75,7 +75,9 @@ function requireName() {
 function connect() {
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
   const conn = $('#conn');
-  conn.textContent = 'Verbindung wird hergestellt…'; conn.onclick = null; conn.classList.remove('click');
+  conn.textContent = S.maint ? 'Update wird eingespielt – gleich wieder da…' : 'Verbindung wird hergestellt…';
+  conn.onclick = null; conn.classList.remove('click');
+  conn.classList.toggle('maint', !!S.maint);
   ws.onopen = () => {
     conn.classList.add('hidden');
     send({ t: 'hello', token: localStorage.getItem('token'), name: myName() });
@@ -99,6 +101,15 @@ const doAct = (a, extra = {}) => send({ t: 'act', a, ...extra });
 function onMsg(m) {
   switch (m.t) {
     case 'welcome':
+      // Neue Version eingespielt? Dann frisch laden (außer mitten in einer Runde)
+      if (S.version && m.version && S.version !== m.version) {
+        const g = G();
+        if (!g || g.phase === 'ended') { location.reload(); return; }
+        showUpdBar('Neue Version da – tippen zum Neuladen', true);
+      }
+      S.version = m.version;
+      S.maint = false;
+      if (!S.updReload) showUpdBar(m.pending ? null : false);
       localStorage.setItem('token', m.token);
       S.pid = m.pid; S.games = m.games; clockOff = m.now - Date.now();
       if (!myName() && m.name) localStorage.setItem('name', m.name);
@@ -117,7 +128,19 @@ function onMsg(m) {
     }
     case 'error': toast(m.msg, 'err'); SFX.play('error'); break;
     case 'replaced': S.replaced = true; break;
+    case 'notice': if (!S.updReload) showUpdBar(m.pending ? null : false); break;
+    case 'maintenance': S.maint = true; showUpdBar(false); break;
   }
+}
+// Hinweisband oben: text=null -> Standardtext, false -> ausblenden
+function showUpdBar(text, reload) {
+  const b = $('#updbar'); if (!b) return;
+  if (text === false) { b.classList.add('hidden'); return; }
+  $('#updtext').textContent = text || 'Ein Update steht bereit – es kommt, sobald alle laufenden Runden vorbei sind';
+  b.classList.remove('hidden');
+  b.classList.toggle('click', !!reload);
+  S.updReload = !!reload;
+  b.onclick = reload ? () => location.reload() : null;
 }
 function saveView() { localStorage.setItem('view', S.view); if (S.gameType) localStorage.setItem('gameType', S.gameType); }
 

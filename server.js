@@ -15,9 +15,34 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 // Spiele, die als eigene Seite laufen (eigene Lobby, eigenes Netzwerk)
 const LINKED_GAMES = [{ id: 'ohrwurm', name: 'Ohrwurm', href: '/ohrwurm/', tag: 'Hits & Lyrics raten' }];
 
+// ---------- Version & Update-Hinweise ----------
+// Render setzt RENDER_GIT_COMMIT; lokal reicht die Startzeit
+const VERSION = (process.env.RENDER_GIT_COMMIT || 'local-' + Date.now()).slice(0, 12);
+let updatePendingUntil = 0; // solange gesetzt, sehen alle „Update steht bereit“
+let shuttingDown = false;
+const updatePending = () => Date.now() < updatePendingUntil;
+function activeGames() {
+  let n = 0;
+  for (const r of rooms.values()) if (r.game && r.game.phase !== 'ended' && r.members.some(pid => present(pid, r))) n++;
+  return n;
+}
+function onlineCount() { let n = 0; for (const u of users.values()) if (isOnline(u)) n++; return n; }
+function broadcastAll(o) { for (const u of users.values()) if (isOnline(u)) send(u.ws, o); }
+
 // ---------- Statische Dateien ----------
 const server = http.createServer((req, res) => {
   const [rawPath, query] = req.url.split('?');
+  // Status für das Veröffentlichen: wie viele Runden laufen gerade?
+  // ?pending=1 zeigt allen für 90 s den Hinweis, dass ein Update wartet.
+  if (rawPath === '/status') {
+    if (/(^|&)pending=1(&|$)/.test(query || '')) {
+      const was = updatePending();
+      updatePendingUntil = Date.now() + 90e3;
+      if (!was) broadcastAll({ t: 'notice', pending: true });
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify({ version: VERSION, activeGames: activeGames(), online: onlineCount() }));
+  }
   let p;
   try { p = decodeURIComponent(rawPath); } catch { res.writeHead(400); return res.end(); }
   const f0 = path.normalize(path.join(PUB, p));
@@ -291,6 +316,7 @@ wss.on('connection', ws => {
       if (n) user.name = n;
       send(ws, {
         t: 'welcome', token: user.token, pid: user.pid, name: user.name, now: Date.now(),
+        version: VERSION, pending: updatePending(),
         games: [...Object.values(GAMES).map(G => ({
           id: G.id, name: G.name, tag: G.tag, maps: G.MAP_INFO, settings: G.SETTINGS,
           minPlayers: G.minPlayers, maxPlayers: G.maxPlayers,
@@ -337,6 +363,25 @@ setInterval(() => {
   }
   if (changed) broadcastLobbies();
 }, 30e3);
+
+// Hinweis wieder ausblenden, wenn kein Update mehr wartet
+let pendingShown = false;
+setInterval(() => {
+  const p = updatePending();
+  if (pendingShown && !p) broadcastAll({ t: 'notice', pending: false });
+  pendingShown = p;
+}, 5000);
+
+// Beim Update (Render schickt SIGTERM) allen Bescheid geben, dann sauber beenden
+function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log('Update/Neustart – verabschiede Spieler');
+  broadcastAll({ t: 'maintenance' });
+  setTimeout(() => process.exit(0), 1500);
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
 
 server.listen(PORT, () => {
   console.log(`Spielhalle läuft auf http://localhost:${PORT}`);

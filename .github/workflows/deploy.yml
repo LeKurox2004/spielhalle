@@ -1,10 +1,32 @@
-name: Deploy auf Render
+name: Veröffentlichen auf Render
+# Läuft nur für den Zweig "main". Entwickelt wird auf "dev" – das geht nicht online.
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      sofort:
+        description: 'Sofort veröffentlichen, auch wenn gerade gespielt wird'
+        type: boolean
+        default: false
+concurrency:
+  group: deploy
+  cancel-in-progress: true
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
+      - name: Warten, bis keine Runde mehr läuft (max. 45 min)
+        if: ${{ !inputs.sofort }}
+        run: |
+          URL="https://inselreich-spielhalle.onrender.com/status"
+          for i in $(seq 1 90); do
+            n=$(curl -fsS --max-time 60 "$URL?pending=1" | jq -r .activeGames 2>/dev/null || echo 0)
+            if [ "$n" = "0" ]; then echo "Keine laufende Runde – los geht's"; exit 0; fi
+            echo "Noch $n laufende Runde(n) – warte 30 s …"
+            sleep 30
+          done
+          echo "45 min gewartet – veröffentliche trotzdem"
       - name: Render-Deploy anstoßen
         run: curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK }}"
