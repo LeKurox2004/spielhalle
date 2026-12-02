@@ -6,14 +6,14 @@ const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
 const GAMES = {};
-for (const g of ['inselreich', 'vier', 'ludo', 'murmel']) { const G = require('./games/' + g); GAMES[G.id] = G; }
+for (const g of ['inselreich', 'vier', 'ludo', 'murmel', 'ohrwurm']) { const G = require('./games/' + g); GAMES[G.id] = G; }
 const PORT = process.env.PORT || 3000;
 const PUB = path.join(__dirname, 'public');
 const DATA = path.join(__dirname, 'data');
 const IDEAS_FILE = path.join(DATA, 'vorschlaege.json');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 // Spiele, die als eigene Seite laufen (eigene Lobby, eigenes Netzwerk)
-const LINKED_GAMES = [{ id: 'ohrwurm', name: 'Ohrwurm', href: '/ohrwurm/', tag: 'Hits & Lyrics raten', cats: ['rate', 'gruppe'] }];
+const LINKED_GAMES = [];
 
 // ---------- Version & Update-Hinweise ----------
 // Render setzt RENDER_GIT_COMMIT; lokal reicht die Startzeit
@@ -324,7 +324,7 @@ function handle(u, m) {
         ...room.bots.map(b => ({ pid: b.id, name: b.name, team: room.teams[b.id] || 0 })),
       ].slice(0, G.maxPlayers);
       room.bots.forEach(b => { b.waitUntil = 0; });
-      room.game = new G.Game(seats, { ...room.settings });
+      room.game = new G.Game(seats, { ...room.settings }, { host: room.host });
       syncRoom(room); broadcastLobbies();
       break;
     }

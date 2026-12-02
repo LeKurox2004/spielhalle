@@ -1,3 +1,4 @@
+'use strict';
 // Hit-Liste: [Interpret, Titel, Jahr, 1 = österreichischer Act]
 // Bekannte Chart-Hits (Ö3 Austria Top 40 / Radio-Klassiker). Einfach erweitern!
 const SONGS = [
@@ -593,3 +594,5 @@ const SONGS = [
   ["Alex Warren", "Ordinary", 2025],
   ["JJ", "Wasted Love", 2025, 1],
 ];
+
+module.exports = SONGS;

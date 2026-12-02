@@ -147,7 +147,7 @@ function saveView() { localStorage.setItem('view', S.view); if (S.gameType) loca
 
 /* ================= Router ================= */
 function screenName() {
-  if (S.room) return S.room.game ? (S.room.gameType === 'inselreich' ? 'game' : 'bg-' + S.room.gameType) : 'lobby';
+  if (S.room) return S.room.game ? (S.room.gameType === 'inselreich' ? 'game' : S.room.gameType === 'ohrwurm' ? 'ow' : 'bg-' + S.room.gameType) : 'lobby';
   if (S.view === 'lobbies' && S.games.some(g => g.id === S.gameType && !g.href)) return 'lobbies';
   return 'hub';
 }
@@ -155,6 +155,7 @@ function render() {
   if (!S.games.length) return;
   const sc = screenName();
   if (sc !== S.screen) {
+    if (S.screen === 'ow' && typeof owSetAudio === 'function') owSetAudio('');
     S.screen = sc; S.modal = null; S.mode = null;
     app.className = 'scr-' + (sc.startsWith('bg-') ? 'game' : sc); app.innerHTML = '';
     MOUNT[sc.startsWith('bg-') ? 'bg' : sc]();

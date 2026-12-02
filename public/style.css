@@ -834,3 +834,96 @@ h1, h2, h3, h4 { font-family: var(--head); margin: 0; font-weight: 600; letter-s
 .close-room .i { width: 16px; height: 16px; }
 .close-room:hover { background: rgba(255, 107, 107, .15); color: #ffb3b3; border-color: rgba(255, 107, 107, .35); }
 .lobby-item .close-room { margin-left: -6px; }
+
+/* ---------- Ohrwurm ---------- */
+.scr-ow { min-height: 100vh; }
+.ow { max-width: 620px; margin: 0 auto; padding: 0 14px calc(40px + env(safe-area-inset-bottom)); }
+.ow-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 0 10px;
+  background: linear-gradient(180deg, var(--bg) 70%, transparent); }
+.ow-top .brand { display: flex; align-items: center; gap: 8px; font-family: var(--head); font-weight: 600; font-size: 18px; }
+.ow-top .brand .mprev { width: 30px; height: 30px; }
+.ow-sub { flex: 1; text-align: right; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ow-card { padding: 16px; margin: 12px 0; }
+.ow-card h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 12px; font-family: inherit; }
+.ow-card h3 .muted { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.ow .center { text-align: center; }
+.ow .muted { color: var(--muted); }
+.ow-lbl { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 6px; }
+.ow-card > .ow-lbl:first-child { margin-top: 0; }
+.ow-in { width: 100%; font-size: 17px; background: rgba(0, 0, 0, .28); border: 1px solid var(--line-2); border-radius: 12px; padding: 12px 14px; outline: none; }
+.ow-in:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(245, 185, 66, .22); }
+.ow-wide { width: 100%; margin-top: 14px; }
+.ow-row { display: flex; gap: 10px; justify-content: center; margin: 12px 0; }
+.ow-row .btn { flex: 1; }
+.ow-year { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.ow-year output { font-family: var(--head); font-size: 46px; font-weight: 700; min-width: 130px; text-align: center; font-variant-numeric: tabular-nums; }
+.ow-range { width: 100%; height: 34px; accent-color: var(--accent); }
+.ow-range-l { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.ow-clock { font-family: var(--head); font-size: 16px; color: var(--accent); letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+.ow-clock.low { color: var(--danger); animation: owBlink 1s infinite; }
+@keyframes owBlink { 50% { opacity: .4; } }
+.ow-pl { display: flex; align-items: center; gap: 16px; }
+.ow-play { width: 78px; height: 78px; flex: none; border-radius: 50%; border: 0; display: grid; place-items: center; color: #3a2400;
+  background: linear-gradient(180deg, #ffd06e, #f0a42a); box-shadow: 0 10px 30px -8px rgba(245, 185, 66, .8); }
+.ow-play svg { width: 36px; height: 36px; }
+.ow-play.on { animation: owPulse 1.4s infinite; }
+@keyframes owPulse { 0% { box-shadow: 0 0 0 0 rgba(245, 185, 66, .5); } 70% { box-shadow: 0 0 0 16px rgba(245, 185, 66, 0); } 100% { box-shadow: 0 0 0 0 rgba(245, 185, 66, 0); } }
+.ow-pl-i { flex: 1; min-width: 0; }
+.ow-prog { height: 8px; border-radius: 9px; background: rgba(255, 255, 255, .12); overflow: hidden; margin: 10px 0 6px; }
+.ow-prog i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s linear; }
+.ow-time { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ow-eq { display: flex; gap: 4px; align-items: flex-end; height: 24px; }
+.ow-eq i { width: 5px; height: 5px; border-radius: 3px; background: var(--accent-2); opacity: .75; }
+.ow-eq.on i { animation: owEq .8s ease-in-out infinite alternate; }
+.ow-eq i:nth-child(2) { animation-delay: -.2s; } .ow-eq i:nth-child(3) { animation-delay: -.5s; } .ow-eq i:nth-child(4) { animation-delay: -.1s; }
+.ow-eq i:nth-child(5) { animation-delay: -.65s; } .ow-eq i:nth-child(6) { animation-delay: -.35s; } .ow-eq i:nth-child(7) { animation-delay: -.75s; }
+@keyframes owEq { from { height: 5px; } to { height: 24px; } }
+.ow-remote { display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--muted); padding: 6px; }
+.ow-lyr blockquote, .ow-rq { margin: 0; padding: 14px 16px 14px 18px; border-left: 4px solid var(--accent); background: rgba(0, 0, 0, .22);
+  border-radius: 0 14px 14px 0; font-size: 19px; line-height: 1.45; font-weight: 600; font-style: italic; text-align: left; }
+.ow-rq { font-size: 15px; margin-top: 14px; color: var(--muted); }
+.ow-choices { display: flex; flex-direction: column; gap: 9px; margin-bottom: 12px; }
+.ow-choice { display: flex; align-items: center; gap: 12px; text-align: left; background: rgba(255, 255, 255, .06); border: 1px solid var(--line-2);
+  border-radius: 14px; padding: 12px 14px; font-weight: 600; }
+.ow-choice span { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #3a2400; font-weight: 800; }
+.ow-choice.on { border-color: var(--accent); background: rgba(245, 185, 66, .16); }
+.ow-done { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.ow-check { width: 60px; height: 60px; border-radius: 50%; background: rgba(79, 209, 139, .15); color: var(--ok); display: grid; place-items: center; font-size: 30px; }
+.ow-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.ow-chip { padding: 6px 12px; border-radius: 99px; background: rgba(255, 255, 255, .07); font-size: 14px; }
+.ow-chip.ok { background: rgba(79, 209, 139, .15); color: var(--ok); }
+.ow-sc { display: flex; align-items: center; gap: 10px; padding: 5px 0; }
+.ow-sc-n { width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ow-sc.me .ow-sc-n { color: var(--accent); font-weight: 700; }
+.ow-bar { flex: 1; height: 10px; border-radius: 9px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.ow-bar i { display: block; height: 100%; border-radius: 9px; transition: width .7s; }
+.ow-sc b { width: 30px; text-align: right; font-variant-numeric: tabular-nums; }
+.ow-reveal { text-align: center; animation: owPop .45s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes owPop { from { transform: scale(.92); opacity: 0; } }
+.ow-cover { width: 200px; height: 200px; border-radius: 18px; object-fit: cover; display: block; margin: 4px auto 14px; box-shadow: 0 18px 44px rgba(0, 0, 0, .55); }
+.ow-cover.ph { display: grid; place-items: center; font-size: 80px; background: linear-gradient(180deg, #ffd06e, #f0a42a); color: #3a2400; }
+.ow-ryear { font-family: var(--head); font-size: 50px; font-weight: 700; line-height: 1; color: var(--accent); }
+.ow-rtitle { font-family: var(--head); font-size: 22px; font-weight: 600; margin-top: 8px; }
+.ow-rartist { color: var(--muted); font-size: 17px; }
+.ow-mini { margin-top: 16px; text-align: left; }
+.ow-mini .ow-play { width: 56px; height: 56px; }
+.ow-mini .ow-play svg { width: 24px; height: 24px; }
+.ow-res { padding: 12px 0; border-top: 1px solid var(--line); }
+.ow-res:first-of-type { border-top: 0; padding-top: 0; }
+.ow-res-h { display: flex; justify-content: space-between; align-items: center; }
+.ow-plus { font-family: var(--head); font-weight: 700; color: var(--ok); font-size: 20px; }
+.ow-plus.zero { color: var(--muted); }
+.ow-res-g { color: var(--muted); font-size: 14px; margin: 3px 0 8px; word-break: break-word; }
+.ow-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.ow-tg { font-size: 13px; font-weight: 700; padding: 5px 10px; border-radius: 99px; border: 1px solid transparent; }
+.ow-tg.y { background: rgba(79, 209, 139, .15); color: var(--ok); border-color: rgba(79, 209, 139, .35); }
+.ow-tg.n { background: rgba(255, 107, 107, .11); color: var(--danger); border-color: rgba(255, 107, 107, .3); }
+button.ow-tg::after { content: " ⇄"; opacity: .55; }
+.ow-note { font-size: 13px; margin-top: 10px; }
+.ow-wait { text-align: center; padding: 16px; }
+.ow-win { padding: 26px 16px; }
+.ow-win .win-crown { margin: 0 auto 6px; }
+.ow-win .win-crown .i { width: 64px; height: 64px; }
+.ow-spin { width: 44px; height: 44px; border: 4px solid rgba(255, 255, 255, .14); border-top-color: var(--accent); border-radius: 50%; animation: owSpin .9s linear infinite; margin: 10px auto 14px; }
+@keyframes owSpin { to { transform: rotate(360deg); } }
+.ow-top .brand span { display: inline !important; }
