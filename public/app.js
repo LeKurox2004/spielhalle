@@ -278,7 +278,7 @@ UPDATE.hub = () => {
       <div class="gt-art"><img src="${esc(g.href)}icon-512.png" alt=""></div>
       <div class="gt-body"><div class="gt-name">${esc(g.name)}</div>
       <div class="gt-stats"><span>${esc(g.tag || '')}</span></div></div>
-      <span class="gt-go">Spielen</span></a>`;
+      </a>`;
     const ls = S.lobbies.filter(l => l.gameType === g.id);
     const players = ls.reduce((s, l) => s + l.online, 0);
     const open = ls.filter(l => l.status === 'lobby').length;
@@ -286,7 +286,7 @@ UPDATE.hub = () => {
       <div class="gt-art">${gameArt(g)}</div>
       <div class="gt-body"><div class="gt-name">${esc(g.name)}</div>
       <div class="gt-stats"><span>${open} ${open === 1 ? 'Lobby' : 'Lobbys'} offen</span><span class="dot-sep"></span><span>${players} online</span></div></div>
-      <span class="gt-go">Spielen</span></button>`;
+      </button>`;
   }).join('') : `<div class="cat-empty"><div class="ce-ico">${icon('ui-plus')}</div><b>Hier gibt's noch nichts</b>
       <button class="btn primary" data-wish="${esc(CAT_WISH[S.cat] || 'Spiel')}">Spiel wünschen</button></div>`;
   // Nur neu zeichnen, wenn sich etwas geändert hat (sonst springen die Animationen bei jedem Update)

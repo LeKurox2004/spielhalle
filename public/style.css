@@ -1186,3 +1186,7 @@ button.ow-tg::after { content: " ⇄"; opacity: .55; }
 .ts-tag.red { background: var(--danger); color: #fff; }
 .ts-auto { font-size: 11px; color: var(--muted); margin-top: 6px; }
 @media (max-width: 760px) { .ts-grid.sm { --cw: 18px; } .ts-opp { padding: 5px; } .ts-opp-h { font-size: 11px; } .ts-mid { gap: 12px; } }
+/* Spielkacheln: ganze Kachel ist der Knopf, kein extra „Spielen“ */
+.gt-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.game-tile { cursor: pointer; }
+.game-tile:hover .gt-name { color: var(--accent-2); }
