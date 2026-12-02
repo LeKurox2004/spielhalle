@@ -51,8 +51,14 @@ function owPlayer() {
   const pct = a.duration ? Math.min(100, a.currentTime / a.duration * 100) : 0;
   document.querySelectorAll('.ow-prog > i').forEach(el => { el.style.width = pct + '%'; });
   document.querySelectorAll('.ow-time').forEach(el => { el.textContent = owFmt(a.currentTime) + ' / ' + owFmt(a.duration || 30); });
+  document.querySelectorAll('.ow-volrow').forEach(el => el.classList.toggle('off', a.muted));
 }
 ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata'].forEach(ev => OW.audio.addEventListener(ev, owPlayer));
+// Lautstärke: gemerkt pro Gerät. Am iPhone lässt der Browser sie nicht ändern (nur die Tasten) – dort kein Regler.
+OW.vol = Math.min(1, Math.max(0, parseFloat(localStorage.getItem('owVol') ?? '0.8')));
+OW.volOk = (() => { try { const a = new Audio(); a.volume = 0.5; return a.volume === 0.5 && !/iPhone|iPad|iPod/.test(navigator.userAgent); } catch { return false; } })();
+function owApplyVol() { OW.audio.volume = OW.vol; OW.audio.muted = !SFX.on; }
+owApplyVol();
 
 /* ---------- Rahmen ---------- */
 MOUNT.ow = () => {
@@ -65,10 +71,20 @@ MOUNT.ow = () => {
   </div></header>
   <div class="ow"><main class="ow-main" id="owMain"></main></div>`;
   bindSound();
+  // Stummschalten gilt auch für die Musik
+  $('#sndBtn').addEventListener('click', () => { owApplyVol(); owPlayer(); });
+  owApplyVol();
   $('#leaveBtn').onclick = () => { const g = G(); if (g.phase === 'ended' || g.me < 0 || confirm('Spiel verlassen? Du kannst über die Lobby-Liste wieder rein.')) { owSetAudio(''); send({ t: 'leave' }); } };
   const main = $('#owMain');
   main.onclick = owClick;
-  main.oninput = e => { if (e.target.id === 'gYear') $('#gYearOut').textContent = e.target.value; };
+  main.oninput = e => {
+    if (e.target.id === 'gYear') $('#gYearOut').textContent = e.target.value;
+    if (e.target.classList.contains('ow-vol')) {
+      OW.vol = +e.target.value; localStorage.setItem('owVol', OW.vol);
+      if (!SFX.on && OW.vol > 0) { SFX.toggle(); $('#sndBtn').innerHTML = icon('ui-sound'); } // Regler hochziehen hebt Stumm auf
+      owApplyVol(); owPlayer();
+    }
+  };
   main.onkeydown = e => {
     if (e.key !== 'Enter') return;
     if (e.target.id === 'gTitle') { e.preventDefault(); $('#gArtist').focus(); } else if (e.target.id === 'gArtist') e.target.blur();
@@ -119,7 +135,8 @@ function owPlayerHTML() {
     <button class="ow-play" data-ow="play" aria-label="Abspielen">${OW.PLAY}</button>
     <div class="ow-pl-i"><div class="ow-eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="ow-prog"><i></i></div><div class="ow-time">0:00 / 0:30</div></div>
     <button class="icon-btn" data-ow="replay" aria-label="Von vorne">⟲</button>
-  </div>`;
+  </div>
+  ${OW.volOk ? `<label class="ow-volrow"><span class="ow-volico">${icon('ui-sound')}</span><input type="range" class="ow-vol" min="0" max="1" step="0.05" value="${OW.vol}" aria-label="Lautstärke"></label>` : ''}`;
 }
 function owStatus(g) {
   const on = g.players.filter(p => p.online);

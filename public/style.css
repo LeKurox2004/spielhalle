@@ -1042,3 +1042,7 @@ button.ow-tg::after { content: " ⇄"; opacity: .55; }
 .fw-pick-in button:hover { transform: translateY(-2px); }
 .pc-vp small { font-size: .7em; opacity: .7; }
 .fw-card u { text-decoration-thickness: .08em; text-underline-offset: .08em; }
+.ow-volrow { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: var(--muted); }
+.ow-volrow .i { width: 18px; height: 18px; }
+.ow-vol { flex: 1; accent-color: var(--accent); height: 28px; }
+.ow-volrow.off { opacity: .45; }
