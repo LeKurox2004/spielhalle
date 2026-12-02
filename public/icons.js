@@ -70,6 +70,10 @@
     sym('ui-trash', `<path d="M-9 -7 H9 L7 12 H-7Z M-12 -9 H12 M-4 -13 H4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`),
     sym('ui-phone', `<rect x="-9" y="-16" width="18" height="32" rx="4" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M-3 11 H3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M0 -9 V3 M-4.5 -1.5 L0 3 L4.5 -1.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`),
     sym('ui-share', `<path d="M0 -15 V4 M-6 -9 L0 -15 L6 -9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6 -4 H-10 V14 H10 V-4 H6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>`),
+    sym('ui-bot', `<path d="M0 -15 V-10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="0" cy="-16" r="2.2" fill="currentColor"/>
+      <rect x="-12" y="-10" width="24" height="19" rx="6" fill="currentColor"/><circle cx="-5" cy="-1" r="2.8" fill="#0a1b2b"/><circle cx="5" cy="-1" r="2.8" fill="#0a1b2b"/>
+      <rect x="-5" y="4" width="10" height="2" rx="1" fill="#0a1b2b"/><rect x="-15" y="-4" width="3" height="8" rx="1.5" fill="currentColor"/><rect x="12" y="-4" width="3" height="8" rx="1.5" fill="currentColor"/>
+      <rect x="-7" y="10" width="14" height="5" rx="2" fill="currentColor" opacity=".7"/>`),
     sym('ui-users', `<circle cx="-5" cy="-5" r="5" fill="currentColor"/><path d="M-15 12 Q-15 2 -5 2 Q5 2 5 12Z" fill="currentColor"/><circle cx="8" cy="-3" r="4" fill="currentColor" opacity=".6"/><path d="M4 12 Q5 4 8 4 Q15 4 15 12Z" fill="currentColor" opacity=".6"/>`),
   ];
   document.getElementById('symbols').innerHTML = S.join('');

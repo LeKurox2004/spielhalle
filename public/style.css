@@ -809,3 +809,20 @@ h1, h2, h3, h4 { font-family: var(--head); margin: 0; font-weight: 600; letter-s
 .cat-empty b { color: var(--text); font-family: var(--head); font-size: 20px; font-weight: 600; }
 .ce-ico { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: rgba(245, 185, 66, .12); color: var(--accent); }
 .ce-ico .i { width: 22px; height: 22px; }
+
+/* Bots */
+.botbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding: 10px; border-radius: 14px; background: rgba(0, 0, 0, .18); border: 1px dashed var(--line-2); }
+.botbar .seg.sm button { height: 30px; padding: 0 10px; font-size: 12.5px; }
+.botbar .addbot { flex: 1; min-width: 150px; }
+.botbar .addbot .i { width: 18px; height: 18px; }
+.member.bot { background: rgba(94, 200, 242, .07); animation: rise .3s both; }
+.botav { background: linear-gradient(160deg, #3b5b7a, #22384f); color: #9fdcff; }
+.botav .i { width: 20px; height: 20px; }
+.lvpill { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 99px; white-space: nowrap; }
+.lv-easy .lvpill { background: rgba(79, 209, 139, .16); color: #9ff0c4; }
+.lv-medium .lvpill { background: rgba(94, 200, 242, .16); color: #a9e3ff; }
+.lv-hard .lvpill { background: rgba(245, 185, 66, .18); color: var(--accent-2); }
+.lv-expert .lvpill { background: rgba(255, 107, 107, .18); color: #ffb3b3; }
+.rmbot { width: 26px; height: 26px; border-radius: 8px; border: 0; background: none; color: var(--muted); display: grid; place-items: center; }
+.rmbot:hover { background: rgba(255, 107, 107, .15); color: #ffb3b3; }
+.rmbot .i { width: 12px; height: 12px; }

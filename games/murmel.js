@@ -56,7 +56,75 @@ class Game extends BaseGame {
   }
 }
 
+// ---------- Bot ----------
+function allMoves(board, p) {
+  const out = [];
+  for (const k of Object.keys(board)) {
+    if (board[k] !== p) continue;
+    const c = M.parse(k);
+    for (let a = 0; a < 3; a++) for (let n = a === 0 ? 1 : 2; n <= 3; n++) {
+      const sel = []; for (let i = 0; i < n; i++) sel.push(M.add(c, a, i));
+      for (let d = 0; d < 6; d++) { const r = M.check(board, p, sel, d); if (r) out.push({ sel, dir: d, r }); }
+    }
+  }
+  return out;
+}
+const hexDist = ([q, r]) => Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
+function evaluate(board, me) {
+  let s = 0;
+  for (const [k, o] of Object.entries(board)) {
+    const c = M.parse(k), sign = o === me ? 1 : -1;
+    s += sign * 1000;                       // Murmeln auf dem Brett
+    s += sign * (4 - hexDist(c)) * 12;      // Mitte ist stark, Rand gefährlich
+    if (hexDist(c) === 4) s -= sign * 10;
+    for (let d = 0; d < 3; d++) { const n = M.add(c, d); if (board[M.key(...n)] === o) s += sign * 3; } // Zusammenhalt
+  }
+  return s;
+}
+function botMove(g, me, level) {
+  const op = 1 - me;
+  const moves = allMoves(g.board, me);
+  if (!moves.length) return null;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  if (level === 'easy') {
+    const outs = moves.filter(m => m.r.off);
+    return outs.length && Math.random() < 0.35 ? pick(outs) : pick(moves);
+  }
+  const after = (board, p, m) => M.apply(board, p, m.sel, m.dir, m.r).board;
+  const ranked = (board, p, ms) => ms.map(m => { const b = after(board, p, m); return { m, b, s: evaluate(b, me) * (p === me ? 1 : -1) }; })
+    .sort((x, y) => y.s - x.s);
+  const first = ranked(g.board, me, moves);
+  if (level === 'medium') { const top = first.filter(x => x.s >= first[0].s - 8); return pick(top).m; }
+  // Schwer: 2 Züge (ich, Gegner); Experte: 3 Züge (ich, Gegner, ich)
+  const beam1 = first.slice(0, level === 'expert' ? 14 : 22);
+  let best = null, bestV = -Infinity;
+  for (const a of beam1) {
+    const replies = ranked(a.b, op, allMoves(a.b, op));
+    let worst = Infinity;
+    if (!replies.length) worst = 1e9;
+    const beam2 = level === 'expert' ? replies.slice(0, 8) : replies;
+    for (const r of beam2) {
+      let v;
+      if (level === 'expert') {
+        const mine = allMoves(r.b, me);
+        v = -Infinity;
+        for (const m of mine) { const e = evaluate(after(r.b, me, m), me); if (e > v) v = e; }
+        if (!mine.length) v = evaluate(r.b, me);
+      } else v = evaluate(r.b, me);
+      if (v < worst) worst = v;
+    }
+    worst += Math.random();
+    if (worst > bestV) { bestV = worst; best = a.m; }
+  }
+  return best || first[0].m;
+}
+const bot = {
+  needs: (g, i) => g.phase !== 'ended' && g.cur === i,
+  act: (g, i, level) => { const m = botMove(g, i, level); return m ? { a: 'move', sel: m.sel, dir: m.dir } : null; },
+};
+
 module.exports = {
+  bot,
   id: 'murmel', name: 'Murmelschub', tag: '2 Spieler', minPlayers: 2, maxPlayers: 2, cats: ['klassiker', 'brett', 'duo'],
   Game, SETTINGS,
   defaultSettings: () => ({ layout: 'classic', target: 6, turnTime: 60 }),

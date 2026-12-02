@@ -110,7 +110,83 @@ class Game extends BaseGame {
   }
 }
 
+// ---------- Bot ----------
+function botChoose(g, me, level) {
+  const ms = g.moves;
+  if (level === 'easy' || ms.length === 1) return ms[Math.floor(Math.random() * ms.length)];
+  // Wie viele gegnerische Figuren stehen 1–6 Felder hinter einem Feld (absolut)?
+  const threats = (abs, ignore) => {
+    let n = 0;
+    g.players.forEach((pl, q) => {
+      if (q === me) return;
+      pl.pieces.forEach((r, j) => {
+        if (ignore && ignore.p === q && ignore.i === j) return;
+        if (r < 0 || r > 39) {
+          // Figuren im Haus bedrohen das eigene Startfeld des Gegners
+          if (r < 0 && abs === pl.seat * 10) n += 0.5;
+          return;
+        }
+        const d = (abs - g.abs(q, r) + 40) % 40;
+        if (d >= 1 && d <= 6 && r + d <= 39) n += level === 'expert' ? (d === 6 ? 0.8 : 1) : 1;
+      });
+    });
+    return n;
+  };
+  // Experte: Wahrscheinlichkeit, auf einem Feld geschlagen zu werden (jede Bedrohung ~1/6)
+  const hitChance = (abs, ignore) => {
+    let safe = 1;
+    g.players.forEach((pl, q) => {
+      if (q === me) return;
+      pl.pieces.forEach((r, j) => {
+        if (ignore && ignore.p === q && ignore.i === j) return;
+        if (r < 0) { if (abs === pl.seat * 10) safe *= 5 / 6; return; }
+        if (r > 39) return;
+        const d = (abs - g.abs(q, r) + 40) % 40;
+        if (d >= 1 && d <= 6 && r + d <= 39) safe *= 5 / 6;
+        else if (d >= 7 && d <= 12 && r + d <= 39) safe *= 35 / 36; // 6 + nochmal würfeln
+      });
+    });
+    return 1 - safe;
+  };
+  if (level === 'expert') {
+    const scoreX = m => {
+      let s = 0;
+      const prog = Math.max(m.from, 0);
+      if (m.capture) s += 60 + g.players[m.capture.p].pieces[m.capture.i] * 0.3;
+      if (m.to >= 40 && m.from < 40) s += 45;
+      if (m.from < 0) s += 38;
+      // Gefahr: Wahrscheinlichkeit × was auf dem Spiel steht (weiter vorne = mehr zu verlieren)
+      if (m.from >= 0 && m.from <= 39) s += hitChance(g.abs(me, m.from)) * (70 + prog * 0.8);
+      if (m.to <= 39) s -= hitChance(g.abs(me, m.to), m.capture) * (80 + m.to * 0.8);
+      if (m.to <= 39 && m.from >= 0) s += m.to * 0.2;
+      if (m.from >= 40) s -= 3;
+      return s + Math.random() * 2;
+    };
+    return ms.map(m => ({ m, s: scoreX(m) })).sort((a, b) => b.s - a.s)[0].m;
+  }
+  const score = m => {
+    if (level === 'medium') return (m.capture ? 100 : 0) + (m.to >= 40 && m.from < 40 ? 60 : 0) + (m.from < 0 ? 40 : 0) + Math.random() * 10;
+    let s = 0;
+    if (m.capture) s += 60 + (level === 'expert' ? g.players[m.capture.p].pieces[m.capture.i] * 0.8 : 0);
+    if (m.to >= 40 && m.from < 40) s += 45;
+    if (m.from < 0) s += 38;
+    if (m.from >= 0 && m.from <= 39) s += threats(g.abs(me, m.from)) * 14; // aus der Gefahr ziehen
+    if (m.to <= 39) s -= threats(g.abs(me, m.to), m.capture) * 16;   // nicht in die Gefahr ziehen
+    if (m.to <= 39 && m.from >= 0 && m.from < 40) s += m.to * (level === 'expert' ? 0.35 : 0.2);
+    if (level === 'expert' && m.from === 0) s += 6; // Startfeld frei machen
+    if (m.from >= 40) s -= 3; // im Ziel nur nachrücken, wenn sonst nichts geht
+    return s + Math.random() * 2;
+  };
+  return ms.map(m => ({ m, s: score(m) })).sort((a, b) => b.s - a.s)[0].m;
+}
+const bot = {
+  speed: 0.5, // Würfeln geht schneller als Nachdenken
+  needs: (g, i) => g.phase !== 'ended' && g.cur === i,
+  act: (g, i, level) => g.phase === 'roll' ? { a: 'roll' } : { a: 'move', i: botChoose(g, i, level).i },
+};
+
 module.exports = {
+  bot,
   id: 'ludo', name: 'Ludo', tag: '2–4 Spieler', minPlayers: 2, maxPlayers: 4, cats: ['klassiker', 'brett', 'gruppe'],
   Game, SETTINGS,
   defaultSettings: () => ({ capture: 'off', turnTime: 30 }),

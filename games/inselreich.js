@@ -692,6 +692,7 @@ class Game {
 }
 
 module.exports = {
+  bot: require('./inselreich-bot'),
   id: 'inselreich',
   name: 'Inselreich',
   Game, MAP_INFO,

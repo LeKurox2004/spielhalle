@@ -75,15 +75,23 @@ const newId = n => crypto.randomBytes(n).toString('hex');
 const cleanText = (s, max) => String(s || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, max);
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 const isOnline = u => !!(u && u.ws && u.ws.readyState === 1);
-const present = (pid, room) => { const u = byPid.get(pid); return isOnline(u) && u.roomId === room.id; };
+const isBot = pid => typeof pid === 'string' && pid.startsWith('bot-');
+const present = (pid, room) => { if (isBot(pid)) return true; const u = byPid.get(pid); return isOnline(u) && u.roomId === room.id; };
 const err = (u, msg) => send(u.ws, { t: 'error', msg });
 
-function teamCount(r) { return r.settings.teamSize ? Math.max(2, Math.ceil(r.members.length / r.settings.teamSize)) : 2; }
+// ---------- Bots ----------
+const BOT_LEVELS = ['easy', 'medium', 'hard', 'expert'];
+const BOT_NAMES = ['Rudi', 'Berta', 'Charly', 'Paula', 'Bruno', 'Nina', 'Max', 'Tina', 'Otto', 'Greta', 'Kurt', 'Lotte', 'Fritz', 'Hilde', 'Egon', 'Frieda'];
+const BOT_THINK = { easy: [1100, 1900], medium: [800, 1400], hard: [650, 1100], expert: [550, 950] };
+const allSeats = r => [...r.members, ...r.bots.map(b => b.id)];
+
+function teamCount(r) { return r.settings.teamSize ? Math.max(2, Math.ceil(allSeats(r).length / r.settings.teamSize)) : 2; }
 function balancedTeam(r, extra = 0) {
   if (!r.settings.teamSize) return 0;
-  const n = Math.max(2, Math.ceil((r.members.length + extra) / r.settings.teamSize));
+  const seats = allSeats(r);
+  const n = Math.max(2, Math.ceil((seats.length + extra) / r.settings.teamSize));
   const cnt = new Array(n).fill(0);
-  r.members.forEach(pid => { const t = r.teams[pid]; if (t < n) cnt[t]++; });
+  seats.forEach(pid => { const t = r.teams[pid]; if (t < n) cnt[t]++; });
   return cnt.indexOf(Math.min(...cnt));
 }
 
@@ -95,7 +103,7 @@ function roomView(r, u) {
     members: r.members.map(pid => {
       const m = byPid.get(pid);
       return { pid, name: m ? m.name : '?', team: r.teams[pid] || 0, online: present(pid, r), host: pid === r.host, me: pid === u.pid };
-    }),
+    }).concat(r.bots.map(b => ({ pid: b.id, name: b.name, team: r.teams[b.id] || 0, online: true, bot: true, level: b.level }))),
     chat: r.chat.slice(-60),
     game: g ? g.view(g.players.findIndex(p => p.pid === u.pid), pid => present(pid, r)) : null,
   };
@@ -114,7 +122,7 @@ function lobbyList(u) {
   return [...rooms.values()].map(r => ({
     id: r.id, gameType: r.gameType, name: r.name,
     host: (byPid.get(r.host) || {}).name || '?',
-    n: r.members.length,
+    n: r.members.length + r.bots.length,
     online: r.members.filter(pid => present(pid, r)).length,
     status: r.game ? (r.game.phase === 'ended' ? 'ended' : 'game') : 'lobby',
     map: r.settings.map, mode: r.settings.mode,
@@ -183,7 +191,7 @@ function handle(u, m) {
       const r = {
         id: newId(4), gameType: m.gameType, name: cleanText(m.name, 30) || `${u.name}s Runde`,
         host: u.pid, members: [u.pid], teams: { [u.pid]: 0 }, settings: G.defaultSettings(),
-        game: null, chat: [], emptySince: null,
+        game: null, chat: [], emptySince: null, bots: [],
       };
       rooms.set(r.id, r);
       u.roomId = r.id;
@@ -251,19 +259,47 @@ function handle(u, m) {
     case 'shuffleTeams': {
       if (!room || room.host !== u.pid || room.game) return;
       const tc = teamCount(room);
-      const list = [...room.members].sort(() => Math.random() - 0.5);
+      const list = allSeats(room).sort(() => Math.random() - 0.5);
       list.forEach((pid, i) => { room.teams[pid] = i % tc; });
       syncRoom(room);
+      break;
+    }
+    case 'addBot': {
+      if (!room || room.host !== u.pid || room.game) return;
+      const G = GAMES[room.gameType];
+      if (!G.bot) return err(u, 'Für dieses Spiel gibt es keine Bots');
+      const level = BOT_LEVELS.includes(m.level) ? m.level : 'medium';
+      const humans = room.members.filter(pid => present(pid, room)).length;
+      if (humans + room.bots.length >= G.maxPlayers) return err(u, 'Alle Plätze sind belegt');
+      if (room.bots.length >= 12) return err(u, 'Maximal 12 Bots');
+      const used = new Set(room.bots.map(b => b.name));
+      const free = BOT_NAMES.filter(n => !used.has('Bot ' + n));
+      const name = 'Bot ' + (free.length ? free[Math.floor(Math.random() * free.length)] : room.bots.length + 1);
+      const b = { id: 'bot-' + newId(4), name, level, waitUntil: 0 };
+      room.teams[b.id] = balancedTeam(room, 1);
+      room.bots.push(b);
+      syncRoom(room); broadcastLobbies();
+      break;
+    }
+    case 'removeBot': {
+      if (!room || room.host !== u.pid || room.game) return;
+      room.bots = room.bots.filter(b => b.id !== m.id);
+      delete room.teams[m.id];
+      syncRoom(room); broadcastLobbies();
       break;
     }
     case 'start': {
       if (!room || room.host !== u.pid || room.game) return;
       const here = room.members.filter(pid => present(pid, room));
       const G = GAMES[room.gameType];
-      if (here.length < G.minPlayers) return err(u, `Mindestens ${G.minPlayers} Spieler`);
+      if (here.length + room.bots.length < G.minPlayers) return err(u, `Mindestens ${G.minPlayers} Spieler`);
       room.members = here;
-      // Wer über der Spielerzahl liegt, schaut zu
-      const seats = here.slice(0, G.maxPlayers).map(pid => ({ pid, name: byPid.get(pid).name, team: room.teams[pid] || 0 }));
+      // Menschen zuerst, dann Bots; wer über der Spielerzahl liegt, schaut zu
+      const seats = [
+        ...here.map(pid => ({ pid, name: byPid.get(pid).name, team: room.teams[pid] || 0 })),
+        ...room.bots.map(b => ({ pid: b.id, name: b.name, team: room.teams[b.id] || 0 })),
+      ].slice(0, G.maxPlayers);
+      room.bots.forEach(b => { b.waitUntil = 0; });
       room.game = new G.Game(seats, { ...room.settings });
       syncRoom(room); broadcastLobbies();
       break;
@@ -318,7 +354,7 @@ wss.on('connection', ws => {
         t: 'welcome', token: user.token, pid: user.pid, name: user.name, now: Date.now(),
         version: VERSION, pending: updatePending(),
         games: [...Object.values(GAMES).map(G => ({
-          id: G.id, name: G.name, tag: G.tag, cats: G.cats || [], maps: G.MAP_INFO, settings: G.SETTINGS,
+          id: G.id, name: G.name, tag: G.tag, cats: G.cats || [], maps: G.MAP_INFO, settings: G.SETTINGS, bots: !!G.bot,
           minPlayers: G.minPlayers, maxPlayers: G.maxPlayers,
         })), ...LINKED_GAMES],
       });
@@ -363,6 +399,42 @@ setInterval(() => {
   }
   if (changed) broadcastLobbies();
 }, 30e3);
+
+// Bots ziehen lassen (mit kurzer Denkpause, höchstens eine Aktion pro Raum und Takt)
+setInterval(() => {
+  const now = Date.now();
+  for (const r of rooms.values()) {
+    const g = r.game;
+    if (!g || g.phase === 'ended' || !r.bots.length) continue;
+    const AI = GAMES[r.gameType].bot;
+    if (!AI) continue;
+    for (let i = 0; i < g.players.length; i++) {
+      const b = r.bots.find(x => x.id === g.players[i].pid);
+      if (!b) continue;
+      let needs = false;
+      try { needs = AI.needs(g, i); } catch (e) { console.error('bot needs', e); }
+      if (!needs) { b.waitUntil = 0; continue; }
+      if (!b.waitUntil) {
+        const [a, z] = BOT_THINK[b.level], k = AI.speed || 1;
+        b.waitUntil = now + (a + Math.random() * (z - a)) * k;
+        continue;
+      }
+      if (now < b.waitUntil) continue;
+      b.waitUntil = 0;
+      let action = null;
+      try { action = AI.act(g, i, b.level); } catch (e) { console.error('bot act', r.gameType, e); }
+      const e = action ? g.act(i, action) : 'keine Aktion';
+      if (e) {
+        // Notbremse: Bot kommt nicht weiter -> wie bei abgelaufener Zeit automatisch ziehen
+        console.log('Bot-Fehler', r.gameType, b.level, JSON.stringify(action), e);
+        if (g.cur === i || g.phase === 'discard') { g.timeout(); if (g.checkWin) g.checkWin(); }
+      }
+      syncRoom(r);
+      if (g.phase === 'ended') broadcastLobbies();
+      break;
+    }
+  }
+}, 150);
 
 // Hinweis wieder ausblenden, wenn kein Update mehr wartet
 let pendingShown = false;
