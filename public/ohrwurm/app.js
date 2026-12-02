@@ -605,7 +605,7 @@ async function clientJoin(code) {
   c.on('connect', () => { c.subscribe(topic + '/state', { qos: 1 }); hello(); });
   c.on('offline', () => { if (S) { view.error = 'Verbindung unterbrochen – verbinde neu…'; render(); } });
   c.subscribe(topic + '/state', { qos: 1 }, hello);
-  joinTimer = setTimeout(() => { if (!S) failJoin('Raum „' + code + '“ nicht gefunden – ist der Code richtig und der Host noch da?'); }, 10000);
+  joinTimer = setTimeout(() => { if (!S) failJoin('Lobby nicht gefunden – ist der Host noch da?'); }, 10000);
   pingTimer = setInterval(() => sendRaw({ type: 'ping' }), 5000);
   keepAwake();
 }
@@ -643,7 +643,7 @@ function leave() {
 }
 function share() {
   const url = location.origin + location.pathname + '?join=' + S.code;
-  const text = 'Spiel mit bei Ohrwurm – Hits raten! Code: ' + S.code;
+  const text = 'Spiel mit bei Ohrwurm – Hits raten!';
   if (navigator.share) navigator.share({ title: 'Ohrwurm', text, url }).catch(() => {});
   else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast('Link kopiert!'), () => toast(url));
   else toast(url);
@@ -760,7 +760,7 @@ function rejoinHTML() {
   return `<div class="card rejoin">
     <div>
       <div class="lbl">${l.role === 'host' ? 'Dein Spiel läuft noch' : 'Rausgeflogen?'}</div>
-      <b>Raum ${esc(l.code)}</b>${info ? ` <span class="muted">· ${esc(info)}</span>` : ''}
+      <b>Deine letzte Runde</b>${info ? ` <span class="muted">· ${esc(info)}</span>` : ''}
     </div>
     <div class="row">
       <button class="btn primary" data-act="rejoin">${l.role === 'host' ? '▶ Fortsetzen' : '↩ Zurück ins Spiel'}</button>
@@ -801,17 +801,17 @@ function updateRooms(err) {
     .filter(r => r && r.code && Math.abs(Date.now() - (r.ts || 0)) < 50000)
     .sort((a, b) => b.ts - a.ts);
   if (!list.length) {
-    el.innerHTML = `<div class="muted">${rwState === 'on' ? 'Gerade kein offener Raum. Hoste einfach selbst einen!' : 'Suche Räume…'}</div>`;
+    el.innerHTML = `<div class="muted">${rwState === 'on' ? 'Keine offenen Lobbys' : 'Suche Lobbys…'}</div>`;
     return;
   }
   el.innerHTML = list.map(r => `<button class="room" data-act="pick" data-code="${esc(r.code)}">
-      <span class="room-code">${esc(r.code)}</span>
-      <span class="room-info"><b>${esc(r.host || 'Host')}</b><span class="muted">${r.phase === 'lobby' ? 'wartet in der Lobby' : r.phase === 'end' ? 'Spielende' : 'spielt gerade · Runde ' + (r.round || 1)} · ${r.n} Spieler</span></span>
+      <span class="room-info"><b>${esc(runde(r.host))}</b><span class="muted">${r.phase === 'lobby' ? 'wartet in der Lobby' : r.phase === 'end' ? 'Spielende' : 'spielt gerade · Runde ' + (r.round || 1)} · ${r.n} Spieler</span></span>
       <span class="room-go">Beitreten ›</span>
     </button>`).join('');
 }
 setInterval(() => { if (view.screen === 'home') updateRooms(); }, 10000);
 
+function runde(n) { n = (n || 'Host').trim(); return /[sßxz]$/i.test(n) ? n + "' Runde" : n + 's Runde'; }
 function homeHTML() {
   return `
   <a class="hall-back" href="../">‹ Spielhalle</a>
@@ -827,22 +827,17 @@ function homeHTML() {
     <input id="name" maxlength="20" placeholder="z.B. Lisa" value="${esc(me.name)}" autocomplete="nickname">
   </div>
   <div class="card">
-    <button class="btn primary" data-act="host">🎤 Spiel hosten</button>
-    <div class="or">oder beitreten</div>
-    <div class="row">
-      <input id="code" class="code-in" maxlength="4" placeholder="CODE" value="${esc(view.code)}" autocapitalize="characters" autocomplete="off" spellcheck="false">
-      <button class="btn" data-act="join">Beitreten</button>
-    </div>
+    <button class="btn primary" data-act="host">Lobby erstellen</button>
   </div>
   <div class="card">
-    <h3>Offene Räume <span class="live">● live</span></h3>
-    <div id="rooms"><div class="muted">Suche Räume…</div></div>
+    <h3>Offene Lobbys <span class="live">● live</span></h3>
+    <div id="rooms"><div class="muted">Suche Lobbys…</div></div>
   </div>
   ${installHTML()}
   <details class="card rules">
     <summary>So funktioniert's</summary>
     <ul>
-      <li>Einer <b>hostet</b> und legt Zeitraum &amp; Punkteziel fest, alle anderen <b>treten mit dem Code bei</b>.</li>
+      <li>Einer <b>hostet</b> und legt Zeitraum &amp; Punkteziel fest, alle anderen <b>treten über die Lobby-Liste bei</b>.</li>
       <li>Der Host drückt <b>Play</b> – am besten Handy an eine Box hängen.</li>
       <li>Jeder tippt <b>Songtitel</b>, <b>Interpret</b> und <b>Jahr</b>.</li>
       <li>🎵 <b>Song hören:</b> Titel <b>+${P_TITLE}</b> · Interpret <b>+${P_ARTIST}</b> · Jahr genau <b>+3</b> · ±1 Jahr <b>+2</b> · ±2–3 Jahre <b>+1</b></li>
@@ -855,7 +850,7 @@ function homeHTML() {
 
 function connectingHTML() {
   return `${topbar('Verbinde…')}
-  <div class="card center"><div class="spin"></div><p>Verbinde mit Raum <b>${esc(view.code)}</b>…</p></div>`;
+  <div class="card center"><div class="spin"></div><p>Verbinde mit der Lobby…</p></div>`;
 }
 
 function yearOpts(sel) {
@@ -895,8 +890,7 @@ function lobbyHTML() {
     <div class="muted small">🎵 ${S.poolSize} Hits im Topf</div>`;
   return `${topbar('Lobby')}
   <div class="card center">
-    <div class="lbl">Raumcode</div>
-    <div class="bigcode">${esc(S.code)}</div>
+    <div class="bigcode lobbyname">${esc(runde((S.players.find(p => p.host) || {}).name))}</div>
     ${host ? `<button class="btn small" data-act="share">🔗 Freunde einladen</button>` : ''}
     ${host && net ? `<div class="muted small">${net}</div>` : ''}
   </div>
