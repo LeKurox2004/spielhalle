@@ -631,6 +631,17 @@ MOUNT.game = () => {
   $('#actions').onclick = onActionClick;
   $('#devs').onclick = onDevClick;
   $('#offer').onclick = onOfferClick;
+  // Abkürzungen: Rohstoffkarte antippen = Handel mit dieser Karte, Würfel antippen = würfeln
+  $('#hand').onclick = e => {
+    const c = e.target.closest('.rcard'), g = G(); if (!c || !g) return;
+    if (g.me !== g.cur || g.phase !== 'main') { c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope'); return; }
+    SFX.play('click');
+    const r = c.dataset.res, give = zero();
+    if ((g.res?.[r] || 0) > 0) give[r] = 1;
+    const bankOk = (g.res?.[r] || 0) >= (g.ratios?.[r] || 4);
+    openModal('trade', { tab: 'p', give, get: zero(), bg: bankOk ? r : null, bget: null });
+  };
+  $('#dice').onclick = () => { const g = G(); if (g && g.me === g.cur && g.phase === 'roll') { SFX.play('click'); doAct('roll'); } };
   $('#modal').onclick = onModalClick;
   setDie($('#d1'), 1); setDie($('#d2'), 1);
 };
@@ -837,6 +848,7 @@ function rollDice(d, cb) {
       $('#dice').classList.remove('rolling'); $('#dice').classList.add('landed');
       setTimeout(() => $('#dice').classList.remove('landed'), 400);
       rolling = false; cb && cb();
+      const g2 = G(); if (g2) $('#dice').classList.toggle('can', g2.me === g2.cur && g2.phase === 'roll');
     }
   }, 65);
 }
@@ -922,7 +934,13 @@ UPDATE.game = () => {
   const entries = [...g.log, ...S.room.chat.filter(c => !c.sys).map(c => ({ ...c, chat: true }))].sort((a, b) => a.ts - b.ts).slice(-120);
   renderChat($('#log'), entries, g.players);
   if (!rolling && g.dice) { setDie($('#d1'), g.dice[0]); setDie($('#d2'), g.dice[1]); $('#dice').classList.add('show'); }
-  S.prevG = JSON.parse(JSON.stringify({ id: g.id, bld: g.bld, roads: g.roads }));
+  // Würfel direkt antippbar, wenn du würfeln darfst
+  const canRoll = g.me === g.cur && g.phase === 'roll';
+  $('#dice').classList.toggle('can', canRoll && !rolling);
+  if (canRoll && !rolling) $('#dice').classList.add('show');
+  // Rohstoffkarten antippbar zum Handeln
+  $('#hand').classList.toggle('can-trade', g.me === g.cur && g.phase === 'main');
+  S.prevG =JSON.parse(JSON.stringify({ id: g.id, bld: g.bld, roads: g.roads }));
 };
 
 function renderTop(g) {
@@ -993,7 +1011,7 @@ function renderHand(g) {
   const prev = S.prevRes;
   $('#hand').innerHTML = RES.map(r => {
     const up = prev && res[r] > prev[r], down = prev && res[r] < prev[r];
-    return `<div class="rcard ${res[r] ? '' : 'empty'} ${up ? 'up' : ''} ${down ? 'down' : ''}" style="--c:${RES_COL[r][0]};--c2:${RES_COL[r][1]}" title="${RES_DE[r]}">
+    return `<div class="rcard ${res[r] ? '' : 'empty'} ${up ? 'up' : ''} ${down ? 'down' : ''}" data-res="${r}" style="--c:${RES_COL[r][0]};--c2:${RES_COL[r][1]}" title="${RES_DE[r]}">
       <svg class="rc-ico"><use href="#ico-${r}"/></svg><b>${res[r]}</b><span>${RES_DE[r]}</span>
       ${g.ratios && g.ratios[r] < 4 ? `<em>${g.ratios[r]}:1</em>` : ''}</div>`;
   }).join('');

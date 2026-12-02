@@ -1071,3 +1071,11 @@ button.ow-tg::after { content: " ⇄"; opacity: .55; }
   .cost i { width: 7px; height: 7px; border-radius: 2px; }
   .btn.roll, .btn.end { height: 62px; min-width: 0; width: 76px; padding: 0 6px; font-size: 13px; white-space: normal; line-height: 1.15; }
 }
+/* Inselreich: Würfel und Rohstoffkarten direkt antippen */
+.dice.can { pointer-events: auto; cursor: pointer; animation: diceCall 1.5s ease-in-out infinite; }
+.dice.can .die { box-shadow: 0 0 0 3px rgba(245, 185, 66, .7), 0 8px 18px -6px rgba(0, 0, 0, .6); }
+.dice.can:hover .die { transform: rotate(-8deg) scale(1.06); }
+@keyframes diceCall { 50% { transform: translateY(-4px) rotate(3deg); } }
+.hand.can-trade .rcard { cursor: pointer; }
+.hand.can-trade .rcard:not(.empty)::after { content: "⇄"; position: absolute; top: 3px; left: 5px; font-size: 11px; font-weight: 800; opacity: .75; text-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
+.rcard.nope { animation: fwNope .3s; }
