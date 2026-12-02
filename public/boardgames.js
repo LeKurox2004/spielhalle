@@ -24,11 +24,15 @@ const GAME_ART = {
     return `<svg class="mprev" viewBox="0 0 110 110">${s}</svg>`;
   },
   murmel() {
-    let s = `<polygon points="${hexOutline(1.22, 9).map(p => p.join(',')).join(' ')}" fill="#5b3b24" stroke="#3b2414" stroke-width="2"/>`;
+    // Holz hell genug, leere Löcher klein und dunkel, Kugeln groß mit Glanz – damit Schwarz nicht im Brett verschwindet
+    let s = `<defs><radialGradient id="artMW" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d9d0bd"/></radialGradient>
+      <radialGradient id="artMB" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#7d8799"/><stop offset=".5" stop-color="#2a2e38"/><stop offset="1" stop-color="#0d0f14"/></radialGradient></defs>
+      <polygon points="${hexOutline(1.22, 9).map(p => p.join(',')).join(' ')}" fill="#8a5a36" stroke="#3b2414" stroke-width="2.5" stroke-linejoin="round"/>`;
     const b = MurmelRules.setup('classic');
     for (const [q, r] of MurmelRules.cells()) {
       const [x, y] = mpx(q, r, 9), v = b[MurmelRules.key(q, r)];
-      s += `<circle cx="${x}" cy="${y}" r="3.9" fill="${v === 0 ? '#f3efe6' : v === 1 ? '#2a2e38' : '#3b2414'}"/>`;
+      s += v === undefined ? `<circle cx="${x}" cy="${y}" r="2.3" fill="#4a2c17" opacity=".7"/>`
+        : `<circle cx="${x}" cy="${y}" r="4.1" fill="url(#${v === 0 ? 'artMW' : 'artMB'})" stroke="${v === 0 ? '#9c927c' : '#000'}" stroke-width=".6"/>`;
     }
     return `<svg class="mprev" viewBox="-80 -68 160 136">${s}</svg>`;
   },
