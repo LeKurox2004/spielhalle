@@ -94,9 +94,11 @@ h1, h2, h3, h4 { font-family: var(--head); margin: 0; font-weight: 600; letter-s
 /* ---------- Top bar ---------- */
 .bar {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  padding: 14px 28px; position: sticky; top: 0; z-index: 10;
-  background: linear-gradient(180deg, rgba(10, 27, 43, .9), rgba(10, 27, 43, 0));
+  padding: 14px 28px; padding-top: calc(14px + env(safe-area-inset-top)); position: sticky; top: 0; z-index: 10;
+  background: rgba(8, 22, 36, .78); border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
 }
+.page { padding-top: 18px !important; }
 .bar-l, .bar-r { display: flex; align-items: center; gap: 12px; }
 .brand { display: flex; align-items: center; gap: 10px; font-family: var(--head); font-size: 22px; font-weight: 700; }
 .brand.sm { font-size: 18px; }
@@ -658,7 +660,7 @@ h1, h2, h3, h4 { font-family: var(--head); margin: 0; font-weight: 600; letter-s
   .hub-ideas { position: static; }
 }
 @media (max-width: 760px) {
-  .bar { padding: 12px 14px; }
+  .bar { padding: 12px 14px; padding-top: calc(12px + env(safe-area-inset-top)); }
   .brand span { display: none; }
   .page { padding: 6px 14px 30px; }
   .namefield input { width: 110px; }
