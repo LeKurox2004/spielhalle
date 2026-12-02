@@ -57,15 +57,13 @@ function owPlayer() {
 /* ---------- Rahmen ---------- */
 MOUNT.ow = () => {
   app.innerHTML = `
-  <div class="ow">
-    <header class="ow-top">
+  <header class="ow-head"><div class="ow-top">
       <button class="icon-btn" id="leaveBtn" title="Spiel verlassen">${icon('ui-back')}</button>
       <div class="brand sm">${GAME_ART.ohrwurm()}<span>Ohrwurm</span></div>
       <div class="ow-sub" id="owSub"></div>
       <button class="icon-btn" id="sndBtn">${icon(SFX.on ? 'ui-sound' : 'ui-mute')}</button>
-    </header>
-    <main class="ow-main" id="owMain"></main>
-  </div>`;
+  </div></header>
+  <div class="ow"><main class="ow-main" id="owMain"></main></div>`;
   bindSound();
   $('#leaveBtn').onclick = () => { const g = G(); if (g.phase === 'ended' || g.me < 0 || confirm('Spiel verlassen? Du kannst über die Lobby-Liste wieder rein.')) { owSetAudio(''); send({ t: 'leave' }); } };
   const main = $('#owMain');

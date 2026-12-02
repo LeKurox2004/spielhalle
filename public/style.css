@@ -837,9 +837,10 @@ h1, h2, h3, h4 { font-family: var(--head); margin: 0; font-weight: 600; letter-s
 
 /* ---------- Ohrwurm ---------- */
 .scr-ow { min-height: 100vh; }
-.ow { max-width: 620px; margin: 0 auto; padding: 0 14px calc(40px + env(safe-area-inset-bottom)); }
-.ow-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 0 10px;
-  background: linear-gradient(180deg, var(--bg) 70%, transparent); }
+.ow { max-width: 620px; margin: 0 auto; padding: 4px 14px calc(40px + env(safe-area-inset-bottom)); }
+.ow-head { position: sticky; top: 0; z-index: 5; background: rgba(8, 22, 36, .75); border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); padding-top: env(safe-area-inset-top); }
+.ow-top { max-width: 620px; margin: 0 auto; display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
 .ow-top .brand { display: flex; align-items: center; gap: 8px; font-family: var(--head); font-weight: 600; font-size: 18px; }
 .ow-top .brand .mprev { width: 30px; height: 30px; }
 .ow-sub { flex: 1; text-align: right; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
