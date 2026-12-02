@@ -21,9 +21,11 @@ const VERSION = (process.env.RENDER_GIT_COMMIT || 'local-' + Date.now()).slice(0
 let updatePendingUntil = 0; // solange gesetzt, sehen alle „Update steht bereit“
 let shuttingDown = false;
 const updatePending = () => Date.now() < updatePendingUntil;
+// Zählt alle Lobbys, in denen gerade jemand ist (laufende Runde ODER wartende Lobby) –
+// das Veröffentlichen wartet darauf, damit keine Lobby verloren geht
 function activeGames() {
   let n = 0;
-  for (const r of rooms.values()) if (r.game && r.game.phase !== 'ended' && r.members.some(pid => present(pid, r))) n++;
+  for (const r of rooms.values()) if (r.members.some(pid => { const u = byPid.get(pid); return u && isOnline(u); })) n++;
   return n;
 }
 function onlineCount() { let n = 0; for (const u of users.values()) if (isOnline(u)) n++; return n; }

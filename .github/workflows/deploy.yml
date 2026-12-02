@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - name: Warten, bis keine Runde mehr läuft (max. 45 min)
+      - name: Warten, bis niemand mehr in einer Lobby ist (max. 45 min)
         if: ${{ !inputs.sofort }}
         run: |
           URL="https://inselreich-spielhalle.onrender.com/status"
@@ -29,8 +29,8 @@ jobs:
             # Keine/kaputte Antwort (z. B. alte Version ohne /status) zählt als "keine Runde"
             n=$(curl -fsS --max-time 60 "$URL?pending=1" 2>/dev/null | grep -o '"activeGames":[0-9]*' | grep -o '[0-9]*$' || true)
             case "$n" in ''|*[!0-9]*) n=0 ;; esac
-            if [ "$n" = "0" ]; then echo "Keine laufende Runde – los geht's"; exit 0; fi
-            echo "Noch $n laufende Runde(n) – warte 30 s …"
+            if [ "$n" = "0" ]; then echo "Alle Lobbys leer – los geht's"; exit 0; fi
+            echo "Noch $n besetzte Lobby(s) – warte 30 s …"
             sleep 30
           done
           echo "45 min gewartet – veröffentliche trotzdem"
