@@ -280,7 +280,7 @@ class Game {
     this.dirty = true;
   }
   act(p, m) {
-    if (p < 0) return 'Du schaust nur zu';
+    if (!this.players[p]) return 'Du schaust nur zu';
     if (this.phase === 'ended') return 'Das Spiel ist vorbei';
     const pid = this.players[p].key;
     switch (m.a) {

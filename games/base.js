@@ -33,7 +33,7 @@ class BaseGame {
     else this.addLog(winner.p, 'gewinnt!');
   }
   act(p, m) {
-    if (p < 0) return 'Du schaust nur zu';
+    if (!(Number.isInteger(p) && p >= 0 && p < this.players.length)) return 'Du schaust nur zu';
     if (this.phase === 'ended') return 'Das Spiel ist vorbei';
     const f = this['a_' + m.a];
     if (typeof f !== 'function') return 'Unbekannte Aktion';

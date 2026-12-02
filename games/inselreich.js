@@ -213,7 +213,7 @@ class Game {
   give(p, res, n) { const g = Math.min(n, this.bank[res]); this.bank[res] -= g; this.players[p].res[res] += g; return g; }
 
   act(p, m) {
-    if (p < 0) return 'Du spielst nicht mit';
+    if (!this.players[p]) return 'Du spielst nicht mit';
     if (this.phase === 'ended') return 'Das Spiel ist vorbei';
     if (!m || typeof m.a !== 'string' || !Object.prototype.hasOwnProperty.call(Game.prototype, 'a_' + m.a)) return 'Unbekannte Aktion';
     const f = this['a_' + m.a];

@@ -96,7 +96,8 @@ function connect() {
   };
 }
 const send = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
-const doAct = (a, extra = {}) => send({ t: 'act', a, ...extra });
+// 't' und 'a' kommen zuletzt, damit ein Feld namens 't' nie den Nachrichtentyp überschreibt
+const doAct = (a, extra = {}) => send({ ...extra, t: 'act', a });
 
 function onMsg(m) {
   switch (m.t) {

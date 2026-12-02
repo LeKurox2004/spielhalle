@@ -104,7 +104,7 @@ function bgWin(g) {
     el.className = 'show enter';
     el.innerHTML = `<div class="modal-back"></div><div class="modal win">
       <div class="win-crown" style="color:${wp ? wp.color : '#f5b942'}">${icon('ui-crown')}</div>
-      <h1 class="win-title">${title}</h1>
+      <h1 class="win-title">${title}</h1>${w.reason ? `<p class="win-reason">${esc(w.reason)}</p>` : ''}
       <div class="m-btns"><button class="btn ghost" data-m="close">Brett ansehen</button><button class="btn ghost" data-m="hub">Spielhalle</button><button class="btn primary" data-m="lobby">Nochmal</button></div></div>`;
   }, 1300);
 }
