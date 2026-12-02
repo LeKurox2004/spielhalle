@@ -1010,7 +1010,8 @@ function renderPlayers(g) {
   $('#players').innerHTML = html;
 }
 function costDots(cost) {
-  return `<span class="cost">${RES.flatMap(r => Array(cost[r] || 0).fill(`<i style="background:${RES_COL[r][0]}" title="${RES_DE[r]}"></i>`)).join('')}</span>`;
+  // Kosten als Rohstoff-Symbole mit Anzahl, z. B. 2× Getreide 3× Erz
+  return `<span class="cost">${RES.filter(r => cost[r]).map(r => `<i class="cc" style="--c:${RES_COL[r][0]}" title="${cost[r]} ${RES_DE[r]}"><svg><use href="#ico-${r}"/></svg>${cost[r] > 1 ? `<b>${cost[r]}</b>` : ''}</i>`).join('')}</span>`;
 }
 function canAfford(g, cost) { return RES.every(r => (g.res?.[r] || 0) >= (cost[r] || 0)); }
 function renderHand(g) {
@@ -1225,7 +1226,8 @@ function renderModal() {
   if (!m || !g) { el.className = ''; el.innerHTML = ''; return; }
   const html = `<div class="modal-back"></div><div class="modal ${m.type}">${MODALS[m.type](g, m)}</div>`;
   const fresh = !el.classList.contains('show');
-  el.className = 'show' + (fresh ? ' enter' : '');
+  // Beim Abwerfen bleiben Spielfeld und Rohstoffleiste klar sichtbar
+  el.className = 'show' + (m.type === 'discard' ? ' clear' : '') + (fresh ? ' enter' : '');
   el.innerHTML = html;
 }
 function onModalClick(e) {

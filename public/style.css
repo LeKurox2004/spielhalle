@@ -538,7 +538,7 @@ h1, h2, h3, h4 { font-family: var(--head); margin: 0; font-weight: 600; letter-s
 .actions { margin-left: auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
 .builds { display: flex; gap: 8px; }
 .build {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 84px; min-height: 84px; padding: 8px 4px; border-radius: 14px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 96px; min-height: 84px; padding: 8px 4px; border-radius: 14px;
   border: 2px solid rgba(255, 255, 255, .16); background: linear-gradient(170deg, #21405f, #152c45); color: #fff; transition: all .15s;
   box-shadow: 0 8px 18px -10px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .12);
 }
@@ -1093,3 +1093,15 @@ button.ow-tg::after { content: " ⇄"; opacity: .55; }
 .dcard.tip.can .dtip::after { border-top-color: #0f2236; }
 @media (hover: none) { .dcard.tip.can .dtip strong::after { content: " – nochmal tippen zum Ausspielen"; font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600; color: var(--ok); } }
 @media (max-width: 760px) { .handbar .devs .dcard span.dtip { display: block; } .devs .dcard:first-child .dtip { left: 0; transform: translateY(6px); } .devs .dcard:first-child .dtip::after { left: 27px; } .devs .dcard.tip:first-child .dtip { transform: none; } }
+/* Inselreich: Kosten als Rohstoff-Symbole */
+.cost { display: flex; gap: 3px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.cost .cc { width: auto !important; height: 18px !important; min-width: 18px; padding: 0 3px; border-radius: 6px !important; display: inline-flex; align-items: center; gap: 1px;
+  background: color-mix(in srgb, var(--c) 85%, #000 15%) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 1px 2px rgba(0, 0, 0, .4) !important; font-style: normal; }
+.cost .cc svg { width: 13px; height: 13px; }
+.cost .cc b { font-size: 11px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); line-height: 1; }
+@media (max-width: 760px) { .cost { gap: 2px; } .cost .cc { height: 15px !important; min-width: 15px; padding: 0 2px; } .cost .cc svg { width: 10px; height: 10px; } .cost .cc b { font-size: 9px; } }
+/* Abwerfen nach einer 7: kein Verschwimmen, Dialog oben, Leiste unten bleibt frei */
+#modal.clear { place-items: start center; pointer-events: none; }
+#modal.clear .modal-back { display: none; }
+#modal.clear .modal { pointer-events: auto; margin-top: 74px; max-height: calc(100vh - 300px); box-shadow: 0 20px 60px -10px rgba(0, 0, 0, .9), 0 0 0 2px rgba(245, 185, 66, .5); }
+@media (max-width: 760px) { #modal.clear .modal { margin-top: 60px; padding: 16px; max-height: calc(100vh - 260px); } #modal.clear .modal h2 { font-size: 20px; margin-bottom: 10px; } }
