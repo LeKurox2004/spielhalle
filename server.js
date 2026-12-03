@@ -6,7 +6,7 @@ const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
 const GAMES = Object.create(null);
-for (const g of ['inselreich', 'vier', 'ludo', 'murmel', 'schach', 'farbwirbel', 'tiefstapler', 'ohrwurm']) { const G = require('./games/' + g); GAMES[G.id] = G; }
+for (const g of ['inselreich', 'vier', 'ludo', 'murmel', 'schach', 'farbwirbel', 'tiefstapler', 'agentenzoff', 'ohrwurm']) { const G = require('./games/' + g); GAMES[G.id] = G; }
 const PORT = process.env.PORT || 3000;
 const PUB = path.join(__dirname, 'public');
 const DATA = path.join(__dirname, 'data');
@@ -425,6 +425,7 @@ function handle(u, m) {
         ...locs.map(l => ({ pid: l.id, name: l.name, team: room.teams[l.id] || 0 })),
         ...room.bots.map(b => ({ pid: b.id, name: b.name, team: room.teams[b.id] || 0 })),
       ].slice(0, G.maxFor ? G.maxFor(room.settings) : G.maxPlayers);
+      if (G.countOk && !G.countOk(seats.length)) return err(u, G.countMsg || 'Falsche Spielerzahl');
       room.bots.forEach(b => { b.waitUntil = 0; });
       room.game = new G.Game(seats, { ...room.settings }, { host: room.host });
       syncRoom(room); broadcastLobbies();
