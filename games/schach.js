@@ -447,7 +447,9 @@ function GameFactory(seats, settings) {
 
 module.exports = {
   bot,
-  id: 'schach', local: true, name: 'Schach', aliases: ["Chess"], tag: 'Normal, Speed oder Rätsel', minPlayers: 1, maxPlayers: 8,
+  id: 'schach', local: true, name: 'Schach', aliases: ["Chess"],
+  // schon umgesetzte Ideen zu diesem Spiel (verschwinden aus der Ideen-Box)
+  done: ["Schach Rätsel", "Schachrätsel", "Schach Rätsel Modus", "Rätsel Modus Schach", "Schach Puzzle", "Schach Puzzles", "Chess Puzzle", "Matt in 1", "Matt in 2", "Matt in 3", "Speed Schach", "Schnellschach", "Blitzschach"], tag: 'Normal, Speed oder Rätsel', minPlayers: 1, maxPlayers: 8,
   minFor: st => st.mode === 'raetsel' ? 1 : 2, maxFor: st => st.mode === 'raetsel' ? 8 : 2, cats: ['klassiker', 'brett', 'duo'],
   Game: GameFactory, SETTINGS,
   defaultSettings: () => ({ mode: 'normal', clock: '5|0', puzzle: 'mix' }),

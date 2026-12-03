@@ -105,10 +105,10 @@ async function restoreIdeas() {
   }
 }
 // Vorschläge für Spiele, die es schon gibt, fliegen raus (auch unter anderem Namen, z. B. „Uno“ → Farbwirbel)
-const normIdea = t => String(t || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '');
+const normIdea = t => String(t || '').toLowerCase().replace(/(^|[^a-zäöüß])(spielmodus|spielmode|modus|mode|variante)(?![a-zäöüß])/g, '$1').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '');
 function existingGame(text) {
   const n = normIdea(text);
-  for (const G of Object.values(GAMES)) if ([G.name, ...(G.aliases || [])].some(a => normIdea(a) === n)) return G;
+  for (const G of Object.values(GAMES)) if ([G.name, ...(G.aliases || []), ...(G.done || [])].some(a => normIdea(a) === n)) return G;
   return null;
 }
 function dropDoneIdeas() {
