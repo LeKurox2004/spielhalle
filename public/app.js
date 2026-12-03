@@ -1190,9 +1190,10 @@ function autoModal(g) {
   if (m && ['trade', 'plenty', 'monopoly'].includes(m.type) && (!my || g.phase !== 'main')) { closeModal(); return; }
   if (m && m.type === 'trade') renderModal();
 }
-function stepRow(row, vals, max) {
+// own: eigene Karten – wird als „hast N“ auf der Karte angezeigt
+function stepRow(row, vals, max, own) {
   return `<div class="steps">${RES.map(r => `<div class="step" style="--c:${RES_COL[r][0]};--c2:${RES_COL[r][1]}">
-    <button class="sc" data-m="inc" data-row="${row}" data-res="${r}" ${max && (vals[r] || 0) >= max[r] ? 'disabled' : ''}>${resIcon(r)}<b>${vals[r] || 0}</b></button>
+    <button class="sc" data-m="inc" data-row="${row}" data-res="${r}" ${max && (vals[r] || 0) >= max[r] ? 'disabled' : ''}>${resIcon(r)}<b>${vals[r] || 0}</b>${own ? `<em class="own">hast ${own[r] || 0}</em>` : ''}</button>
     <button class="mini" data-m="dec" data-row="${row}" data-res="${r}" ${vals[r] ? '' : 'disabled'}>${icon('ui-minus')}</button></div>`).join('')}</div>`;
 }
 const MODALS = {
@@ -1201,7 +1202,7 @@ const MODALS = {
     if (m.tab === 'p') {
       const ok = sumRes(m.give) > 0 && sumRes(m.get) > 0;
       return `<h2>Handel</h2>${tabs}
-        <h4>Du gibst</h4>${stepRow('give', m.give, g.res)}
+        <h4>Du gibst</h4>${stepRow('give', m.give, g.res, g.res)}
         <h4>Du willst</h4>${stepRow('get', m.get, { wood: 19, brick: 19, sheep: 19, wheat: 19, ore: 19 })}
         <div class="m-btns"><button class="btn ghost" data-m="close">Schließen</button><button class="btn primary" data-m="offer" ${ok ? '' : 'disabled'}>Anbieten</button></div>`;
     }
@@ -1218,7 +1219,7 @@ const MODALS = {
   },
   discard(g, m) {
     const need = g.discard[g.me], n = sumRes(m.d);
-    return `<h2>${need} Karten abwerfen</h2>${stepRow('d', m.d, g.res)}
+    return `<h2>${need} Karten abwerfen</h2>${stepRow('d', m.d, g.res, g.res)}
       <div class="m-btns"><span class="m-count ${n === need ? 'ok' : ''}">${n} / ${need}</span><button class="btn primary" data-m="discard" ${n === need ? '' : 'disabled'}>Abwerfen</button></div>`;
   },
   steal(g) {
