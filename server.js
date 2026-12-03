@@ -129,14 +129,22 @@ const cleanText = (s, max) => String(s || '').replace(/[\u0000-\u001f]/g, '').tr
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 const isOnline = u => !!(u && u.ws && u.ws.readyState === 1);
 const isBot = pid => typeof pid === 'string' && pid.startsWith('bot-');
-const present = (pid, room) => { if (isBot(pid)) return true; const u = byPid.get(pid); return isOnline(u) && u.roomId === room.id; };
+const isLocal = pid => typeof pid === 'string' && pid.startsWith('loc-');
+// Spieler am selben Gerät sind da, solange ihr „Besitzer“ da ist
+const present = (pid, room) => {
+  if (isBot(pid)) return true;
+  if (isLocal(pid)) { const l = (room.locals || []).find(x => x.id === pid); return !!l && present(l.owner, room); }
+  const u = byPid.get(pid); return isOnline(u) && u.roomId === room.id;
+};
+// Welche Plätze im Spiel darf dieser Nutzer steuern? (eigener + seine Gerät-Mitspieler)
+const controlled = (r, u) => r.game ? r.game.players.map((p, i) => p.pid === u.pid || (r.locals || []).some(l => l.id === p.pid && l.owner === u.pid) ? i : -1).filter(i => i >= 0) : [];
 const err = (u, msg) => send(u.ws, { t: 'error', msg });
 
 // ---------- Bots ----------
 const BOT_LEVELS = ['easy', 'medium', 'hard', 'expert'];
 const BOT_NAMES = ['Rudi', 'Berta', 'Charly', 'Paula', 'Bruno', 'Nina', 'Max', 'Tina', 'Otto', 'Greta', 'Kurt', 'Lotte', 'Fritz', 'Hilde', 'Egon', 'Frieda'];
 const BOT_THINK = { easy: [1100, 1900], medium: [800, 1400], hard: [650, 1100], expert: [550, 950] };
-const allSeats = r => [...r.members, ...r.bots.map(b => b.id)];
+const allSeats = r => [...r.members, ...(r.locals || []).map(l => l.id), ...r.bots.map(b => b.id)];
 
 function teamCount(r) { return r.settings.teamSize ? Math.max(2, Math.ceil(allSeats(r).length / r.settings.teamSize)) : 2; }
 function balancedTeam(r, extra = 0) {
@@ -148,6 +156,14 @@ function balancedTeam(r, extra = 0) {
   return cnt.indexOf(Math.min(...cnt));
 }
 
+function gameViewFor(r, u) {
+  const g = r.game, ctrl = controlled(r, u);
+  const own = g.players.findIndex(p => p.pid === u.pid);
+  const idx = ctrl.includes(g.cur) ? g.cur : own >= 0 ? own : (ctrl.length ? ctrl[0] : -1);
+  const v = g.view(idx, pid => present(pid, r));
+  if (ctrl.length > 1) { v.hot = true; v.ctrl = ctrl; }
+  return v;
+}
 function roomView(r, u) {
   const g = r.game;
   return {
@@ -158,9 +174,10 @@ function roomView(r, u) {
     members: r.members.map(pid => {
       const m = byPid.get(pid);
       return { pid, name: m ? m.name : '?', team: r.teams[pid] || 0, online: present(pid, r), host: pid === r.host, me: pid === u.pid };
-    }).concat(r.bots.map(b => ({ pid: b.id, name: b.name, team: r.teams[b.id] || 0, online: true, bot: true, level: b.level }))),
+    }).concat((r.locals || []).map(l => ({ pid: l.id, name: l.name, team: r.teams[l.id] || 0, online: present(l.id, r), local: true, owner: (byPid.get(l.owner) || {}).name || '?', mine: l.owner === u.pid })))
+      .concat(r.bots.map(b => ({ pid: b.id, name: b.name, team: r.teams[b.id] || 0, online: true, bot: true, level: b.level }))),
     chat: r.chat.filter(c => c.team == null || r.teams[u.pid] === c.team).slice(-60),
-    game: g ? g.view(g.players.findIndex(p => p.pid === u.pid), pid => present(pid, r)) : null,
+    game: g ? gameViewFor(r, u) : null,
   };
 }
 function syncRoom(r) {
@@ -193,7 +210,7 @@ function lobbyList(u) {
   return [...rooms.values()].map(r => ({
     id: r.id, gameType: r.gameType, name: r.name,
     host: (byPid.get(r.host) || {}).name || '?',
-    n: r.members.length + r.bots.length,
+    n: r.members.length + (r.locals || []).length + r.bots.length,
     online: r.members.filter(pid => present(pid, r)).length,
     status: r.game ? (r.game.phase === 'ended' ? 'ended' : 'game') : 'lobby',
     map: r.settings.map, mode: r.settings.mode,
@@ -217,6 +234,8 @@ function leave(u) {
   if (!r.game) {
     r.members = r.members.filter(p => p !== u.pid);
     delete r.teams[u.pid];
+    (r.locals || []).filter(l => l.owner === u.pid).forEach(l => delete r.teams[l.id]);
+    r.locals = (r.locals || []).filter(l => l.owner !== u.pid);
     if (!r.members.length) { rooms.delete(r.id); return; }
     if (r.host === u.pid) r.host = r.members[0];
     r.chat.push({ sys: true, m: `${u.name} hat die Lobby verlassen`, ts: Date.now() });
@@ -265,7 +284,7 @@ function handle(u, m) {
       const r = {
         id: newId(4), gameType: m.gameType, name: cleanText(m.name, 30) || (/[sßxz]$/i.test(u.name) ? `${u.name}' Runde` : `${u.name}s Runde`),
         host: u.pid, members: [u.pid], teams: { [u.pid]: 0 }, settings: G.defaultSettings(),
-        game: null, chat: [], emptySince: null, bots: [],
+        game: null, chat: [], emptySince: null, bots: [], locals: [],
       };
       rooms.set(r.id, r);
       u.roomId = r.id;
@@ -351,7 +370,7 @@ function handle(u, m) {
       if (!G.bot) return err(u, 'Für dieses Spiel gibt es keine Bots');
       const level = BOT_LEVELS.includes(m.level) ? m.level : 'medium';
       const humans = room.members.filter(pid => present(pid, room)).length;
-      if (humans + room.bots.length >= (G.maxFor ? G.maxFor(room.settings) : G.maxPlayers)) return err(u, 'Alle Plätze sind belegt');
+      if (humans + (room.locals || []).length + room.bots.length >= (G.maxFor ? G.maxFor(room.settings) : G.maxPlayers)) return err(u, 'Alle Plätze sind belegt');
       if (room.bots.length >= 12) return err(u, 'Maximal 12 Bots');
       const used = new Set(room.bots.map(b => b.name));
       const free = BOT_NAMES.filter(n => !used.has('Bot ' + n));
@@ -359,6 +378,29 @@ function handle(u, m) {
       const b = { id: 'bot-' + newId(4), name, level, waitUntil: 0 };
       room.teams[b.id] = balancedTeam(room, 1);
       room.bots.push(b);
+      syncRoom(room); broadcastLobbies();
+      break;
+    }
+    case 'addLocal': {
+      if (!room || room.game || !room.members.includes(u.pid)) return;
+      const G = GAMES[room.gameType];
+      if (!G.local) return err(u, 'Geht bei diesem Spiel nicht');
+      room.locals = room.locals || [];
+      const humans = room.members.filter(pid => present(pid, room)).length;
+      if (humans + room.locals.length + room.bots.length >= (G.maxFor ? G.maxFor(room.settings) : G.maxPlayers)) return err(u, 'Alle Plätze sind belegt');
+      if (room.locals.filter(l => l.owner === u.pid).length >= 7) return err(u, 'Das reicht für ein Gerät');
+      const name = cleanText(m.name, 16) || ('Gast ' + (room.locals.length + 2));
+      const l = { id: 'loc-' + newId(4), name, owner: u.pid };
+      room.teams[l.id] = balancedTeam(room, 1);
+      room.locals.push(l);
+      syncRoom(room); broadcastLobbies();
+      break;
+    }
+    case 'removeLocal': {
+      if (!room || room.game) return;
+      const l = (room.locals || []).find(x => x.id === m.id);
+      if (!l || (l.owner !== u.pid && room.host !== u.pid)) return;
+      room.locals = room.locals.filter(x => x !== l); delete room.teams[l.id];
       syncRoom(room); broadcastLobbies();
       break;
     }
@@ -374,11 +416,13 @@ function handle(u, m) {
       const here = room.members.filter(pid => present(pid, room));
       const G = GAMES[room.gameType];
       const minP = G.minFor ? G.minFor(room.settings) : G.minPlayers;
-      if (here.length + room.bots.length < minP) return err(u, `Mindestens ${minP} Spieler`);
-      room.members = here;
+      const locs = (room.locals || []).filter(l => here.includes(l.owner));
+      if (here.length + locs.length + room.bots.length < minP) return err(u, `Mindestens ${minP} Spieler`);
+      room.members = here; room.locals = locs;
       // Menschen zuerst, dann Bots; wer über der Spielerzahl liegt, schaut zu
       const seats = [
         ...here.map(pid => ({ pid, name: byPid.get(pid).name, team: room.teams[pid] || 0 })),
+        ...locs.map(l => ({ pid: l.id, name: l.name, team: room.teams[l.id] || 0 })),
         ...room.bots.map(b => ({ pid: b.id, name: b.name, team: room.teams[b.id] || 0 })),
       ].slice(0, G.maxFor ? G.maxFor(room.settings) : G.maxPlayers);
       room.bots.forEach(b => { b.waitUntil = 0; });
@@ -388,7 +432,9 @@ function handle(u, m) {
     }
     case 'act': {
       if (!room || !room.game) return;
-      const i = room.game.players.findIndex(p => p.pid === u.pid);
+      const ctrl = controlled(room, u);
+      const own = room.game.players.findIndex(p => p.pid === u.pid);
+      const i = ctrl.includes(room.game.cur) ? room.game.cur : own >= 0 ? own : (ctrl.length ? ctrl[0] : -1);
       const e = room.game.act(i, m);
       if (e) err(u, e);
       syncRoom(room);
@@ -438,7 +484,7 @@ wss.on('connection', ws => {
         t: 'welcome', token: user.token, pid: user.pid, name: user.name, now: Date.now(),
         version: VERSION, pending: updatePending(),
         games: [...Object.values(GAMES).map(G => ({
-          id: G.id, name: G.name, tag: G.tag, cats: G.cats || [], maps: G.MAP_INFO, settings: G.SETTINGS, bots: !!G.bot,
+          id: G.id, name: G.name, tag: G.tag, cats: G.cats || [], maps: G.MAP_INFO, settings: G.SETTINGS, bots: !!G.bot, local: !!G.local,
           minPlayers: G.minPlayers, maxPlayers: G.maxPlayers,
         })), ...LINKED_GAMES],
       });

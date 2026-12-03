@@ -152,7 +152,7 @@ const bot = {
 
 module.exports = {
   bot,
-  id: 'vier', name: 'Vier in einer Reihe', aliases: ["4 gewinnt","Vier gewinnt","Viergewinnt","Connect Four","4 in einer Reihe"], tag: '2 Spieler', minPlayers: 2, maxPlayers: 2, cats: ['klassiker', 'brett', 'duo'],
+  id: 'vier', local: true, name: 'Vier in einer Reihe', aliases: ["4 gewinnt","Vier gewinnt","Viergewinnt","Connect Four","4 in einer Reihe"], tag: '2 Spieler', minPlayers: 2, maxPlayers: 2, cats: ['klassiker', 'brett', 'duo'],
   Game, SETTINGS,
   defaultSettings: () => ({ size: '7x6', need: 4, turnTime: 30 }),
   sanitize: (cur, input) => sanitizeBySpec(SETTINGS, cur, input),

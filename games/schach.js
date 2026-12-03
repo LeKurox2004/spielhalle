@@ -447,7 +447,7 @@ function GameFactory(seats, settings) {
 
 module.exports = {
   bot,
-  id: 'schach', name: 'Schach', aliases: ["Chess"], tag: 'Normal, Speed oder Rätsel', minPlayers: 1, maxPlayers: 8,
+  id: 'schach', local: true, name: 'Schach', aliases: ["Chess"], tag: 'Normal, Speed oder Rätsel', minPlayers: 1, maxPlayers: 8,
   minFor: st => st.mode === 'raetsel' ? 1 : 2, maxFor: st => st.mode === 'raetsel' ? 8 : 2, cats: ['klassiker', 'brett', 'duo'],
   Game: GameFactory, SETTINGS,
   defaultSettings: () => ({ mode: 'normal', clock: '5|0', puzzle: 'mix' }),

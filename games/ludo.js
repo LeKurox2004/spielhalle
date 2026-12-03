@@ -187,7 +187,7 @@ const bot = {
 
 module.exports = {
   bot,
-  id: 'ludo', name: 'Ludo', aliases: ["Mensch ärgere dich nicht","Mensch ärger dich nicht","Mensch aergere dich nicht"], tag: '2–4 Spieler', minPlayers: 2, maxPlayers: 4, cats: ['klassiker', 'brett', 'gruppe'],
+  id: 'ludo', local: true, name: 'Ludo', aliases: ["Mensch ärgere dich nicht","Mensch ärger dich nicht","Mensch aergere dich nicht"], tag: '2–4 Spieler', minPlayers: 2, maxPlayers: 4, cats: ['klassiker', 'brett', 'gruppe'],
   Game, SETTINGS,
   defaultSettings: () => ({ capture: 'off', turnTime: 30 }),
   sanitize: (cur, input) => sanitizeBySpec(SETTINGS, cur, input),

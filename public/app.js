@@ -493,9 +493,14 @@ MOUNT.lobby = () => {
     const l = e.target.closest('[data-blv]');
     if (l) { SFX.play('click'); S.botLevel = l.dataset.blv; localStorage.setItem('botLevel', S.botLevel); UPDATE.lobby(); return; }
     if (e.target.closest('[data-addbot]')) { SFX.play('join'); send({ t: 'addBot', level: S.botLevel || 'medium' }); }
+    if (e.target.closest('[data-addlocal]')) {
+      const n = prompt('Name des Mitspielers an deinem Gerät:', '');
+      if (n !== null) { SFX.play('join'); send({ t: 'addLocal', name: n.trim() }); }
+    }
   };
   $('#memberList').onclick = e => {
     const rb = e.target.closest('[data-rmbot]'); if (rb) { SFX.play('click'); send({ t: 'removeBot', id: rb.dataset.rmbot }); return; }
+    const rl = e.target.closest('[data-rmlocal]'); if (rl) { SFX.play('click'); send({ t: 'removeLocal', id: rl.dataset.rmlocal }); return; }
     const t = e.target.closest('[data-team]'); if (t) { SFX.play('click'); send({ t: 'team', team: +t.dataset.team }); }
     if (e.target.closest('#shuffleBtn')) { SFX.play('click'); send({ t: 'shuffleTeams' }); }
   };
@@ -503,6 +508,12 @@ MOUNT.lobby = () => {
 };
 const BOT_LV = [['easy', 'Leicht'], ['medium', 'Mittel'], ['hard', 'Schwer'], ['expert', 'Experte']];
 function memberChip(m) {
+  if (m.local) {
+    return `<div class="member local ${m.online ? '' : 'off'}">
+      <span class="avatar" style="background:${avatarColor(m.name)}">${esc((m.name || '?')[0].toUpperCase())}</span>
+      <span class="m-name">${esc(m.name)}</span><span class="lvpill">${icon('ui-phone')}${m.mine ? 'dein Gerät' : esc(m.owner)}</span>
+      ${S.room && !S.room.game && (m.mine || S.room.isHost) ? `<button class="rmbot" data-rmlocal="${esc(m.pid)}" title="Entfernen">${icon('ui-x')}</button>` : ''}</div>`;
+  }
   if (m.bot) {
     const lv = (BOT_LV.find(x => x[0] === m.level) || [, ''])[1];
     return `<div class="member bot lv-${m.level}">
@@ -564,14 +575,16 @@ UPDATE.lobby = () => {
   const enough = present >= gm.minPlayers;
   // Bots hinzufügen (nur Host, nur wenn das Spiel Bots kann und noch Platz ist)
   const bb = $('#botbar');
+  const full = present >= gm.maxPlayers;
+  let bhtml = '';
   if (host && gm.bots) {
     S.botLevel = S.botLevel || localStorage.getItem('botLevel') || 'medium';
-    const full = present >= gm.maxPlayers;
-    const html = `<div class="seg sm">${BOT_LV.map(([k, l]) => `<button data-blv="${k}" class="${S.botLevel === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    bhtml += `<div class="seg sm">${BOT_LV.map(([k, l]) => `<button data-blv="${k}" class="${S.botLevel === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <button class="btn sm addbot" data-addbot="1" ${full ? 'disabled' : ''}>${icon('ui-bot')}${full ? 'Alle Plätze belegt' : 'Bot hinzufügen'}</button>`;
-    if (bb.dataset.html !== html) { bb.innerHTML = html; bb.dataset.html = html; }
-    bb.style.display = '';
-  } else bb.style.display = 'none';
+  }
+  if (gm.local) bhtml += `<button class="btn sm addlocal" data-addlocal="1" ${full ? 'disabled' : ''}>${icon('ui-phone')}Spieler an diesem Gerät</button>`;
+  if (bb.dataset.html !== bhtml) { bb.innerHTML = bhtml; bb.dataset.html = bhtml; }
+  bb.style.display = bhtml ? '' : 'none';
   $('#startBtn').disabled = !enough;
   $('#startBtn').textContent = enough ? 'Spiel starten' : `Warte auf ${gm.minPlayers - present} ${gm.minPlayers - present === 1 ? 'Mitspieler' : 'Mitspieler'}…`;
   $('#startBtn').style.display = host ? '' : 'none';

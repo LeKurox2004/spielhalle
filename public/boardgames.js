@@ -82,7 +82,7 @@ UPDATE.bg = () => {
   const my = g.me === g.cur && g.phase !== 'ended';
   const c = g.players[g.cur];
   $('#turnInfo').innerHTML = g.phase === 'ended' ? `<span class="ti-name">Spielende</span><button class="btn primary sm" data-again="1">Nochmal</button>` :
-    `<span class="ti-dot" style="background:${c.color}"></span><span class="ti-name">${my ? 'Du bist dran' : esc(c.name)}</span><span class="ti-time" id="tiTime"></span>`;
+    `<span class="ti-dot" style="background:${c.color}"></span><span class="ti-name">${my ? (g.hot ? esc(c.name) + ' ist dran' : 'Du bist dran') : esc(c.name)}</span><span class="ti-time" id="tiTime"></span>`;
   $('#players').innerHTML = g.players.map((p, i) => `
     <div class="pcard ${i === g.cur && g.phase !== 'ended' ? 'cur' : ''} ${i === g.me ? 'me' : ''} ${p.online ? '' : 'off'}" style="--pc:${p.color}">
       <div class="pc-top"><span class="pc-color bg-dot"></span><span class="pc-name">${esc(p.name)}</span>${R.score ? `<span class="pc-vp">${R.score(p, i, g)}</span>` : ''}</div>
@@ -104,7 +104,7 @@ function bgWin(g) {
     S.bgWinTimer = null;
     const w = g.winner || {};
     const wp = w.draw ? null : g.players[w.p];
-    const title = w.draw ? 'Unentschieden!' : w.p === g.me ? 'Du gewinnst!' : `${esc(wp.name)} gewinnt!`;
+    const title = w.draw ? 'Unentschieden!' : w.p === g.me && !g.hot ? 'Du gewinnst!' : `${esc(wp.name)} gewinnt!`;
     el.className = 'show enter';
     el.innerHTML = `<div class="modal-back"></div><div class="modal win">
       <div class="win-crown" style="color:${wp ? wp.color : '#f5b942'}">${icon('ui-crown')}</div>
@@ -116,7 +116,12 @@ function bgFx(list) {
   const g = G(); if (!g) return;
   const R = BG[S.room.gameType];
   for (const f of list) {
-    if (f.k === 'turn' && f.p === g.me && g.phase !== 'ended') { SFX.play('turn'); if (R.turnBanner) banner('Du bist dran!', g.players[g.me].color); }
+    if (f.k === 'turn' && f.p === g.me && g.phase !== 'ended') {
+      SFX.play('turn');
+      // mehrere Spieler an einem Gerät: immer ansagen, wer jetzt ziehen soll
+      if (g.hot) banner(`${g.players[g.me].name} ist dran!`, g.players[g.me].color);
+      else if (R.turnBanner) banner('Du bist dran!', g.players[g.me].color);
+    }
     if (f.k === 'win') setTimeout(() => { SFX.play('win'); confetti(); }, 700);
     R.fx && R.fx(f, g);
   }
