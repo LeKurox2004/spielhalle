@@ -351,7 +351,7 @@ function handle(u, m) {
       if (!G.bot) return err(u, 'Für dieses Spiel gibt es keine Bots');
       const level = BOT_LEVELS.includes(m.level) ? m.level : 'medium';
       const humans = room.members.filter(pid => present(pid, room)).length;
-      if (humans + room.bots.length >= G.maxPlayers) return err(u, 'Alle Plätze sind belegt');
+      if (humans + room.bots.length >= (G.maxFor ? G.maxFor(room.settings) : G.maxPlayers)) return err(u, 'Alle Plätze sind belegt');
       if (room.bots.length >= 12) return err(u, 'Maximal 12 Bots');
       const used = new Set(room.bots.map(b => b.name));
       const free = BOT_NAMES.filter(n => !used.has('Bot ' + n));
@@ -373,13 +373,14 @@ function handle(u, m) {
       if (!room || room.host !== u.pid || room.game) return;
       const here = room.members.filter(pid => present(pid, room));
       const G = GAMES[room.gameType];
-      if (here.length + room.bots.length < G.minPlayers) return err(u, `Mindestens ${G.minPlayers} Spieler`);
+      const minP = G.minFor ? G.minFor(room.settings) : G.minPlayers;
+      if (here.length + room.bots.length < minP) return err(u, `Mindestens ${minP} Spieler`);
       room.members = here;
       // Menschen zuerst, dann Bots; wer über der Spielerzahl liegt, schaut zu
       const seats = [
         ...here.map(pid => ({ pid, name: byPid.get(pid).name, team: room.teams[pid] || 0 })),
         ...room.bots.map(b => ({ pid: b.id, name: b.name, team: room.teams[b.id] || 0 })),
-      ].slice(0, G.maxPlayers);
+      ].slice(0, G.maxFor ? G.maxFor(room.settings) : G.maxPlayers);
       room.bots.forEach(b => { b.waitUntil = 0; });
       room.game = new G.Game(seats, { ...room.settings }, { host: room.host });
       syncRoom(room); broadcastLobbies();

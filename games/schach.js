@@ -3,9 +3,12 @@
 const { BaseGame } = require('./base');
 
 const SETTINGS = [
-  { key: 'mode', label: 'Modus', type: 'seg', options: [['normal', 'Normal'], ['speed', 'Speed']] },
+  { key: 'mode', label: 'Modus', type: 'seg', options: [['normal', 'Normal'], ['speed', 'Speed'], ['raetsel', 'Rätsel']] },
   { key: 'clock', label: 'Speed-Uhr (pro Spieler)', type: 'seg', options: [['1|0', '1 min'], ['3|2', '3 + 2'], ['5|0', '5 min'], ['10|0', '10 min']] },
+  { key: 'puzzle', label: 'Rätsel', type: 'seg', options: [['1', 'Matt in 1'], ['2', 'Matt in 2'], ['3', 'Matt in 3'], ['mix', 'Gemischt']] },
 ];
+let PUZZLES = [];
+try { PUZZLES = require('./schach-raetsel.json'); } catch { PUZZLES = []; }
 const OFFLINE_LOSS = 120e3; // wer so lange weg ist, verliert
 
 /* ================= Regeln ================= */
@@ -306,7 +309,7 @@ function botMove(g, level) {
   return best;
 }
 const bot = {
-  needs: (g, i) => g.phase !== 'ended' && (g.cur === i || g.drawOffer === 1 - i),
+  needs: (g, i) => !g.raetsel && g.phase !== 'ended' && (g.cur === i || g.drawOffer === 1 - i),
   act: (g, i, level) => {
     if (g.drawOffer === 1 - i) {
       // Remis annehmen, wenn die Stellung schlecht aussieht
@@ -318,11 +321,136 @@ const bot = {
   },
 };
 
+/* ================= Rätsel-Modus ================= */
+const RUNDE = 10; // Rätsel pro Durchgang
+const parsePos = p => ({ b: p.b.split('').map(c => c === '.' ? null : c), side: p.side, castle: p.castle || '', ep: p.ep == null ? -1 : p.ep, half: 0 });
+const sqTxt = q => 'abcdefgh'[q % 8] + (Math.floor(q / 8) + 1);
+class Puzzle {
+  constructor(seats, settings) {
+    this.id = Math.random().toString(36).slice(2, 10);
+    this.settings = settings; this.raetsel = true;
+    const cols = ['#f5b942', '#3e8ef7', '#2fbf8f', '#ff5a5f', '#b06bff', '#22c7c7', '#ff8a3d', '#ff6fb5'];
+    this.players = seats.map((st, i) => ({ pid: st.pid, name: st.name, color: cols[i % cols.length], solved: 0 }));
+    this.cur = -1; this.turn = 1; this.winner = null; this.log = []; this.fx = []; this.deadline = null; this.T = 0;
+    // Auswahl: gewünschte Stufe, bei „Gemischt“ steigend Matt in 1 → 2 → 3
+    const by = n => PUZZLES.filter(p => p.n === n).sort(() => Math.random() - 0.5);
+    const lv = settings.puzzle || 'mix';
+    this.list = lv === 'mix' ? [...by(1).slice(0, 4), ...by(2).slice(0, 4), ...by(3).slice(0, 2)] : by(+lv).slice(0, RUNDE);
+    this.idx = -1; this.solvedCount = 0;
+    this.phase = 'play';
+    this.nextPuzzle();
+  }
+  addLog(p, m) { this.log.push({ p, m, ts: Date.now() }); if (this.log.length > 100) this.log.splice(0, 50); }
+  get puzzle() { return this.list[this.idx]; }
+  nextPuzzle() {
+    this.idx++;
+    if (this.idx >= this.list.length) return this.end();
+    const p = this.puzzle;
+    this.s = parsePos(p); this.step = 0; this.state = 'play'; this.hint = -1; this.mistakes = 0; this.shown = false;
+    this.last = null; this.wait = null; this.wrong = null; this.attacker = p.side;
+    this.fx.push({ k: 'puzzle', n: p.n });
+    this.addLog(null, `Rätsel ${this.idx + 1}/${this.list.length}: ${p.side === 0 ? 'Weiß' : 'Schwarz'} setzt in ${p.n} matt`);
+  }
+  movesLeft() { return Math.ceil((this.puzzle.line.length - this.step) / 2); }
+  doMove(m) {
+    const ms = legal(this.s);
+    const mv = ms.find(x => x.f === m[0] && x.t === m[1] && (!m[2] || (x.promo || '').toLowerCase() === m[2].toLowerCase())) || ms.find(x => x.f === m[0] && x.t === m[1]);
+    this.s = make(this.s, mv); this.last = { f: mv.f, t: mv.t };
+    return mv;
+  }
+  act(p, m) {
+    if (!(Number.isInteger(p) && p >= 0 && p < this.players.length)) return 'Du schaust nur zu';
+    if (this.phase === 'ended') return 'Vorbei';
+    if (!m || typeof m.a !== 'string') return 'Unbekannte Aktion';
+    if (m.a === 'move') {
+      if (this.state !== 'play' || this.wait) return 'Moment…';
+      const f = m.from, t = m.to;
+      const promo = typeof m.promo === 'string' ? m.promo.toLowerCase() : 'q';
+      const mv = legal(this.s).find(x => x.f === f && x.t === t && (!x.promo || x.promo.toLowerCase() === promo));
+      if (!mv) return 'Ungültiger Zug';
+      const want = this.puzzle.line[this.step];
+      const after = make(this.s, mv);
+      const lastStep = this.step === this.puzzle.line.length - 1;
+      const mates = inCheck(after, after.side) && legal(after).length === 0;
+      const right = (mv.f === want[0] && mv.t === want[1] && (!want[2] || (mv.promo || '').toLowerCase() === want[2].toLowerCase())) || (lastStep && mates);
+      if (!right) {
+        this.mistakes++; this.wrong = { f, t };
+        this.fx.push({ k: 'wrong', p });
+        this.addLog(p, `versucht ${sqTxt(f)}–${sqTxt(t)} – leider nicht`);
+        return null;
+      }
+      this.wrong = null; this.hint = -1;
+      this.s = after; this.last = { f: mv.f, t: mv.t }; this.step++;
+      this.fx.push({ k: 'move', p, f: mv.f, t: mv.t, cap: !!mv.c, check: inCheck(after, after.side) });
+      if (mates || this.step >= this.puzzle.line.length) { this.solved(p); return null; }
+      this.fx.push({ k: 'right', p });
+      this.wait = Date.now() + 700; // gleich kommt der Gegenzug
+      return null;
+    }
+    if (m.a === 'hint') { if (this.state === 'play' && !this.wait) { this.hint = this.puzzle.line[this.step][0]; this.mistakes++; this.addLog(p, 'holt sich einen Tipp'); } return null; }
+    if (m.a === 'solve') { if (this.state === 'play') { this.shown = true; this.state = 'show'; this.wait = Date.now() + 400; this.addLog(p, 'lässt sich die Lösung zeigen'); } return null; }
+    if (m.a === 'next') { if (this.state === 'done') { this.wait = null; this.nextPuzzle(); } return null; }
+    return 'Unbekannte Aktion';
+  }
+  solved(p) {
+    this.state = 'done';
+    if (!this.shown) {
+      this.solvedCount++;
+      if (p >= 0) this.players[p].solved++;
+      this.fx.push({ k: 'solved', p });
+      this.addLog(p >= 0 ? p : null, this.mistakes ? 'Gelöst (mit Hilfe oder Fehlversuchen)' : 'Gelöst – perfekt!');
+    }
+    this.wait = Date.now() + 2600; // dann automatisch zum nächsten Rätsel
+  }
+  end() {
+    this.phase = 'ended'; this.state = 'done'; this.wait = null;
+    const top = Math.max(...this.players.map(x => x.solved));
+    const ws = this.players.map((x, i) => x.solved === top ? i : -1).filter(i => i >= 0);
+    const reason = `${this.solvedCount} von ${this.list.length} Rätseln gelöst`;
+    this.winner = this.players.length === 1 || ws.length === 1 ? { p: ws[0], reason } : { draw: true, ps: ws, reason };
+    this.fx.push({ k: 'win', ...this.winner });
+    this.addLog(null, reason);
+  }
+  tick(now) {
+    if (this.phase === 'ended' || !this.wait || now < this.wait) return false;
+    this.wait = null;
+    if (this.state === 'done') { this.nextPuzzle(); return true; }
+    const line = this.puzzle.line;
+    if (this.step < line.length) {
+      const mv = this.doMove(line[this.step]); this.step++;
+      this.fx.push({ k: 'move', p: -1, f: mv.f, t: mv.t, cap: !!mv.c, check: inCheck(this.s, this.s.side) });
+      if (this.step >= line.length) this.solved(-1);
+      else if (this.state === 'show') this.wait = now + 900;
+    }
+    return true;
+  }
+  timeout() {}
+  fxFor() { return this.fx; }
+  view(i, online) {
+    const p = this.puzzle || this.list[this.list.length - 1];
+    const myTurn = this.phase !== 'ended' && this.state === 'play' && !this.wait && i >= 0;
+    return {
+      id: this.id, raetsel: true, me: i, cur: i >= 0 ? i : 0, phase: this.phase, winner: this.winner, turn: this.idx * 100 + this.step,
+      deadline: null, T: 0, log: this.log.slice(-60), board: this.s.b, speed: false, clock: [0, 0], clockAt: Date.now(),
+      players: this.players.map(x => ({ name: x.name, color: x.color, online: online(x.pid), solved: x.solved, captured: [] })),
+      moves: myTurn ? legal(this.s).map(m => [m.f, m.t, m.promo ? 1 : 0]) : [],
+      last: this.last, check: inCheck(this.s, this.s.side) ? this.s.b.indexOf(this.s.side === 0 ? 'K' : 'k') : -1, drawOffer: -1,
+      flip: this.attacker === 1, n: p ? p.n : 0, left: p && this.idx < this.list.length ? this.movesLeft() : 0,
+      idx: this.idx, total: this.list.length, state: this.state, hint: this.hint, wrong: this.wrong, solvedCount: this.solvedCount, waiting: !!this.wait,
+    };
+  }
+}
+// Normale Partie oder Rätsel – der Server ruft einfach "new Game(...)"
+function GameFactory(seats, settings) {
+  return settings.mode === 'raetsel' ? new Puzzle(seats, settings) : new Game(seats.slice(0, 2), settings);
+}
+
 module.exports = {
   bot,
-  id: 'schach', name: 'Schach', aliases: ["Chess"], tag: 'Normal oder Speed', minPlayers: 2, maxPlayers: 2, cats: ['klassiker', 'brett', 'duo'],
-  Game, SETTINGS,
-  defaultSettings: () => ({ mode: 'normal', clock: '5|0' }),
+  id: 'schach', name: 'Schach', aliases: ["Chess"], tag: 'Normal, Speed oder Rätsel', minPlayers: 1, maxPlayers: 8,
+  minFor: st => st.mode === 'raetsel' ? 1 : 2, maxFor: st => st.mode === 'raetsel' ? 8 : 2, cats: ['klassiker', 'brett', 'duo'],
+  Game: GameFactory, SETTINGS,
+  defaultSettings: () => ({ mode: 'normal', clock: '5|0', puzzle: 'mix' }),
   sanitize: (cur, input) => { const s = { ...cur }; for (const it of SETTINGS) { const v = input[it.key]; if (it.options.some(o => o[0] === v)) s[it.key] = v; } return s; },
   _test: { initial, legal, make, inCheck, pseudo, insufficient, posKey, evaluate, botMove },
 };

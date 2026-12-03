@@ -45,6 +45,7 @@ BG.schach = {
       const b = e.target.closest('[data-sch]'); if (!b) return;
       const k = b.dataset.sch;
       if (k === 'resign' && confirm('Wirklich aufgeben?')) doAct('resign');
+      if (k === 'hint' || k === 'solve' || k === 'next') { SFX.play('click'); doAct(k); }
       if (k === 'draw') { SFX.play('click'); doAct('draw'); }
       if (k === 'decline') { SFX.play('click'); doAct('declineDraw'); }
     };
@@ -78,7 +79,7 @@ BG.schach = {
     Object.values(this.els).forEach(el => this.place(el, +el.dataset.sq));
   },
   update(g) {
-    const flip = g.me === 1;
+    const flip = g.flip != null ? !!g.flip : g.me === 1;
     if (flip !== this.flip) { this.flip = flip; this.layout(g); }
     const layer = $('#schPcs');
     const lk = g.last ? g.last.f + '-' + g.last.t + '-' + g.turn : null;
@@ -113,6 +114,8 @@ BG.schach = {
     let h = '';
     const mark = (sq, cls) => { const [x, y] = this.xy(sq); h += `<rect class="${cls}" x="${x}" y="${y}" width="1" height="1"/>`; };
     if (g.last) { mark(g.last.f, 'sch-last'); mark(g.last.t, 'sch-last'); }
+    if (g.raetsel && g.hint >= 0) mark(g.hint, 'sch-hint');
+    if (g.raetsel && g.wrong) { mark(g.wrong.f, 'sch-wrong'); mark(g.wrong.t, 'sch-wrong'); }
     if (g.check >= 0) { const [x, y] = this.xy(g.check); h += `<circle class="sch-check" cx="${x + 0.5}" cy="${y + 0.5}" r=".55"/>`; }
     if (this.sel != null) mark(this.sel, 'sch-sel');
     $('#schMarks').innerHTML = h;
@@ -137,7 +140,16 @@ BG.schach = {
   },
   drawBar(g) {
     let h = '';
-    if (g.phase !== 'ended' && g.me >= 0) {
+    if (g.raetsel) {
+      // Rätsel: Status + Tipp / Lösung / Weiter
+      const side = g.flip ? 'Schwarz' : 'Weiß';
+      if (g.phase === 'ended') h = `<span class="sch-offer">${esc(g.winner && g.winner.reason || '')}</span>`;
+      else if (g.state === 'done') h = `<span class="sch-ok">${g.waiting ? 'Matt! Gelöst ✓' : 'Gelöst ✓'}</span><button class="btn primary sm" data-sch="next">Weiter</button>`;
+      else if (g.state === 'show') h = `<span class="sch-offer">Lösung wird gezeigt…</span>`;
+      else h = `<span class="sch-task"><b>Rätsel ${g.idx + 1}/${g.total}</b> · ${side} setzt in ${g.left} matt</span>
+        <button class="btn ghost sm" data-sch="hint" ${g.waiting || g.hint >= 0 ? 'disabled' : ''}>Tipp</button>
+        <button class="btn ghost sm" data-sch="solve" ${g.waiting ? 'disabled' : ''}>Lösung</button>`;
+    } else if (g.phase !== 'ended' && g.me >= 0) {
       if (g.drawOffer === 1 - g.me) h = `<span class="sch-offer">${esc(g.players[1 - g.me].name)} bietet Remis an</span><button class="btn ok sm" data-sch="draw">Annehmen</button><button class="btn no sm" data-sch="decline">Ablehnen</button>`;
       else h = `<button class="btn ghost sm" data-sch="draw" ${g.drawOffer === g.me ? 'disabled' : ''}>${g.drawOffer === g.me ? 'Remis angeboten' : 'Remis anbieten'}</button><button class="btn ghost sm" data-sch="resign">Aufgeben</button>`;
     } else if (g.phase === 'ended' && g.winner && g.winner.reason) h = `<span class="sch-offer">${esc(g.winner.reason)}</span>`;
@@ -173,16 +185,21 @@ BG.schach = {
     });
   },
   hint(g) {
+    if (g.raetsel) return g.state !== 'play' || g.waiting ? '' : this.sel != null ? 'Tippe auf ein Zielfeld' : g.hint >= 0 ? 'Tipp: die markierte Figur zieht' : `Finde den Zug – Matt in ${g.left}`;
     if (this.sel != null) return 'Tippe auf ein Zielfeld';
     return g.check >= 0 ? 'Schach! Schütze deinen König' : 'Wähle eine Figur';
   },
-  score(p, i, g) { return g.speed ? `<span class="sch-clock" data-k="${i}">${schFmt(g.clock[i])}</span>` : (i === 0 ? 'Weiß' : 'Schwarz'); },
-  stat(p) {
+  score(p, i, g) { return g.raetsel ? `${p.solved} ✓` : g.speed ? `<span class="sch-clock" data-k="${i}">${schFmt(g.clock[i])}</span>` : (i === 0 ? 'Weiß' : 'Schwarz'); },
+  stat(p, i, g) {
+    if (g && g.raetsel) return `<span>${p.solved} ${p.solved === 1 ? 'Rätsel' : 'Rätsel'} gelöst</span>`;
     const order = 'qrbnp', caps = [...(p.captured || [])].sort((a, b) => order.indexOf(a.toLowerCase()) - order.indexOf(b.toLowerCase()));
     return caps.length ? `<span class="sch-caps">${caps.map(c => `<svg viewBox="0 0 100 100">${schPiece(c)}</svg>`).join('')}</span>` : '<span>noch nichts geschlagen</span>';
   },
   fx(f, g) {
     if (f.k === 'move') { setTimeout(() => SFX.play(f.cap ? 'capture' : 'step'), 60); if (f.check) setTimeout(() => SFX.play('robber'), 260); }
     if (f.k === 'drawOffer' && f.p !== g.me) SFX.play('offer');
+    if (f.k === 'wrong') { SFX.play('error'); const b = $('#schBoard'); if (b) { b.classList.remove('shake'); void b.getBBox(); b.classList.add('shake'); } }
+    if (f.k === 'solved') setTimeout(() => SFX.play('award'), 300);
+    if (f.k === 'puzzle') this.sel = null;
   },
 };
