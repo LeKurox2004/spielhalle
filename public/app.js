@@ -585,8 +585,10 @@ function bindChat() {
   $('#chatForm').onsubmit = e => {
     e.preventDefault();
     const i = $('#chatIn'); const v = i.value.trim(); if (!v) return;
-    send({ t: 'chat', text: v }); i.value = '';
+    send({ t: 'chat', text: v, team: !!(S.teamChat && G() && G().teams) }); i.value = '';
   };
+  const tb = $('#teamChatBtn');
+  if (tb) tb.onclick = () => { S.teamChat = !S.teamChat; tb.classList.toggle('on', S.teamChat); $('#chatIn').placeholder = S.teamChat ? 'Nachricht ans Team…' : 'Nachricht…'; SFX.play('click'); };
 }
 function renderChat(el, entries, players) {
   const key = entries.length + ':' + (entries.length ? entries[entries.length - 1].ts : 0);
@@ -596,7 +598,7 @@ function renderChat(el, entries, players) {
   el.dataset.key = key;
   const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
   el.innerHTML = entries.map(e => {
-    if (e.chat) return `<div class="le chat"><b style="color:${avatarColor(e.name)}">${esc(e.name)}</b><span>${esc(e.m)}</span></div>`;
+    if (e.chat) return `<div class="le chat ${e.team != null ? 'teammsg' : ''}">${e.team != null ? '<em class="tchip">Team</em>' : ''}<b style="color:${avatarColor(e.name)}">${esc(e.name)}</b><span>${esc(e.m)}</span></div>`;
     if (e.p != null && players && players[e.p]) return `<div class="le"><b style="color:${players[e.p].color}">${esc(players[e.p].name)}</b> ${esc(e.m)}</div>`;
     return `<div class="le sys">${esc(e.m)}</div>`;
   }).join('');
@@ -639,7 +641,7 @@ MOUNT.game = () => {
     </section>
     <aside class="side">
       <div class="log" id="log"></div>
-      <form id="chatForm" class="chat-form"><input id="chatIn" maxlength="200" placeholder="Nachricht…" autocomplete="off"><button class="icon-btn">${icon('ui-send')}</button></form>
+      <form id="chatForm" class="chat-form"><button type="button" class="team-chat" id="teamChatBtn" title="Nur an dein Team">Team</button><input id="chatIn" maxlength="200" placeholder="Nachricht…" autocomplete="off"><button class="icon-btn">${icon('ui-send')}</button></form>
     </aside>
     <footer class="handbar">
       <div class="hand" id="hand"></div>
@@ -968,6 +970,7 @@ UPDATE.game = () => {
   if (canRoll && !rolling) $('#dice').classList.add('show');
   // Rohstoffkarten antippbar zum Handeln
   $('#hand').classList.toggle('can-trade', g.me === g.cur && g.phase === 'main');
+  const tcb = $('#teamChatBtn'); if (tcb) tcb.style.display = g.teams && g.me >= 0 ? '' : 'none';
   S.prevG =JSON.parse(JSON.stringify({ id: g.id, bld: g.bld, roads: g.roads }));
 };
 
@@ -1155,7 +1158,8 @@ function renderOffer(g) {
         <button class="btn ghost sm" data-cancel="1">Zurückziehen</button></div>`;
     } else if (g.me >= 0) {
       const from = g.players[t.from];
-      const canPay = RES.every(r => (g.res[r] || 0) >= (t.get[r] || 0));
+      const mateBlock = g.teams && g.players[t.from].team === g.players[g.me].team && sumRes(t.give) !== sumRes(t.get);
+      const canPay = RES.every(r => (g.res[r] || 0) >= (t.get[r] || 0)) && !mateBlock;
       const acc = t.acc.includes(g.me), dec = t.dec.includes(g.me);
       html = `<div class="offer-card">
         <div class="of-head"><i class="pdot" style="background:${from.color}"></i><b>${esc(from.name)}</b> bietet</div>
@@ -1163,7 +1167,7 @@ function renderOffer(g) {
         <div class="of-row"><span class="of-l">Du gibst</span>${resList(t.get)}</div>
         <div class="of-btns">
           <button class="btn ok sm ${acc ? 'on' : ''}" data-resp="1" ${canPay ? '' : 'disabled'}>${icon('ui-check')}Annehmen</button>
-          <button class="btn no sm ${dec ? 'on' : ''}" data-resp="0">${icon('ui-x')}Ablehnen</button></div></div>`;
+          <button class="btn no sm ${dec ? 'on' : ''}" data-resp="0">${icon('ui-x')}Ablehnen</button></div>${mateBlock ? '<div class="of-note">Im Team nur 1:1 – gleich viele Karten hin wie her</div>' : ''}</div>`;
     }
   }
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }

@@ -116,6 +116,7 @@ function act(g, me, levelName) {
   if (g.trade && g.trade.from !== me && g.cur !== me) {
     const t = g.trade;
     if (!canPay(R, t.get)) return { a: 'respond', ok: false };
+    if (g.mates(me, t.from) && sum(t.give) !== sum(t.get)) return { a: 'respond', ok: false }; // Team-Regel: nur 1:1
     const from = g.players[t.from];
     if (level === 0) return { a: 'respond', ok: Math.random() < 0.35 };
     if (g.vp(t.from, false) >= g.settings.vp - 2 && !g.mates(me, t.from)) return { a: 'respond', ok: false };

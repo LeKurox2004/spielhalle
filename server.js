@@ -159,7 +159,7 @@ function roomView(r, u) {
       const m = byPid.get(pid);
       return { pid, name: m ? m.name : '?', team: r.teams[pid] || 0, online: present(pid, r), host: pid === r.host, me: pid === u.pid };
     }).concat(r.bots.map(b => ({ pid: b.id, name: b.name, team: r.teams[b.id] || 0, online: true, bot: true, level: b.level }))),
-    chat: r.chat.slice(-60),
+    chat: r.chat.filter(c => c.team == null || r.teams[u.pid] === c.team).slice(-60),
     game: g ? g.view(g.players.findIndex(p => p.pid === u.pid), pid => present(pid, r)) : null,
   };
 }
@@ -406,7 +406,9 @@ function handle(u, m) {
       if (!room) return;
       const text = cleanText(m.text, 200);
       if (!text) return;
-      room.chat.push({ name: u.name, pid: u.pid, m: text, ts: Date.now() });
+      // Teamchat: nur für das eigene Team sichtbar (Team-Modus mit laufender Runde)
+      const teamMsg = !!m.team && room.game && room.game.teams && room.teams[u.pid] != null;
+      room.chat.push({ name: u.name, pid: u.pid, m: text, ts: Date.now(), ...(teamMsg ? { team: room.teams[u.pid] } : {}) });
       if (room.chat.length > 150) room.chat.splice(0, 50);
       syncRoom(room);
       break;

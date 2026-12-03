@@ -342,7 +342,19 @@ class Game {
     this.addLog(p, `würfelt ${s}`);
     if (s === 7) {
       this.discardNeed = {};
-      this.players.forEach((pl, i) => { const t = sumRes(pl.res); if (t > 7) this.discardNeed[i] = Math.floor(t / 2); });
+      if (this.teams) {
+        // Team-Regel: zählt das ganze Team zusammen; ab 6 Karten pro Mitglied (bei 2er-Teams 12) gibt
+        // nur das Mitglied mit den meisten Karten die Hälfte seiner Karten ab
+        const byTeam = {};
+        this.players.forEach((pl, i) => (byTeam[pl.team] = byTeam[pl.team] || []).push(i));
+        for (const ms of Object.values(byTeam)) {
+          const total = ms.reduce((a, i) => a + sumRes(this.players[i].res), 0);
+          if (total < 6 * ms.length) continue;
+          const most = ms.reduce((a, b) => sumRes(this.players[b].res) > sumRes(this.players[a].res) ? b : a);
+          const own = sumRes(this.players[most].res);
+          if (own >= 2) this.discardNeed[most] = Math.floor(own / 2);
+        }
+      } else this.players.forEach((pl, i) => { const t = sumRes(pl.res); if (t > 7) this.discardNeed[i] = Math.floor(t / 2); });
       if (Object.keys(this.discardNeed).length) {
         this.phase = 'discard';
         this.pausedLeft = this.deadline ? this.deadline - Date.now() : 0;
@@ -408,15 +420,22 @@ class Game {
     this.addLog(p, 'versetzt den Räuber');
     const vs = this.victimsAt(p, h);
     if (!vs.length) this.afterRobber();
-    else if (vs.length === 1) { this.steal(p, vs[0]); this.afterRobber(); }
+    else if (vs.length === 1) { this.stealTeam(p, vs[0]); this.afterRobber(); }
     else { this.victims = vs; this.phase = 'steal'; }
     return null;
   }
   a_steal(p, m) {
     const t = m.to != null ? m.to : m.t;   // 'to' vom Browser ('t' ist dort schon der Nachrichtentyp)
     if (this.phase !== 'steal' || p !== this.cur || !this.victims.includes(t)) return 'Nicht jetzt';
-    this.steal(p, t); this.afterRobber();
+    this.stealTeam(p, t); this.afterRobber();
     return null;
+  }
+  // Team-Regel: liegen beide (alle) Mitglieder eines gegnerischen Teams am Räuberfeld, bekommt man von jedem eine Karte
+  stealTeam(p, t) {
+    this.steal(p, t);
+    if (!this.teams) return;
+    const adj = this.victimsAt(p, this.robber);
+    for (const o of adj) if (o !== t && this.players[o].team === this.players[t].team) this.steal(p, o);
   }
   steal(p, t) {
     const r = this.players[t].res, pool = [];
@@ -551,7 +570,11 @@ class Game {
     const t = this.trade;
     if (!t || p === t.from) return 'Kein Angebot';
     t.acc = t.acc.filter(x => x !== p); t.dec = t.dec.filter(x => x !== p);
-    if (ok) { if (!this.has(p, t.get)) return 'Zu wenig Rohstoffe'; t.acc.push(p); this.fx.push({ k: 'accept', p }); }
+    if (ok) {
+      if (!this.has(p, t.get)) return 'Zu wenig Rohstoffe';
+      if (this.mates(p, t.from) && sumRes(t.give) !== sumRes(t.get)) return 'Im Team nur 1:1 tauschen (gleich viele Karten)';
+      t.acc.push(p); this.fx.push({ k: 'accept', p });
+    }
     else t.dec.push(p);
     return null;
   }
@@ -560,6 +583,7 @@ class Game {
     const t = this.trade;
     if (!t || p !== t.from || !t.acc.includes(to)) return 'Nicht möglich';
     if (!this.has(p, t.give) || !this.has(to, t.get)) return 'Handel nicht mehr möglich';
+    if (this.mates(p, to) && sumRes(t.give) !== sumRes(t.get)) return 'Im Team nur 1:1 tauschen';
     const A = this.players[p].res, B = this.players[to].res;
     for (const k of RES) { A[k] += t.get[k] - t.give[k]; B[k] += t.give[k] - t.get[k]; }
     this.trade = null;
@@ -749,7 +773,13 @@ module.exports = {
     if (MAPS.some(m => m.id === n.map)) s.map = n.map;
     if (['s', 'm', 'l'].includes(n.mapSize)) s.mapSize = n.mapSize;
     if (Number.isInteger(n.seed) && n.seed > 0 && n.seed < 2 ** 31) s.seed = n.seed;
-    if (['solo', 'teams'].includes(n.mode)) s.mode = n.mode;
+    if (['solo', 'teams'].includes(n.mode)) {
+      // Team-Edition: Ziel 20 Punkte pro Team (wenn noch der Standardwert eingestellt ist)
+      const vpNow = n.vp != null ? n.vp : cur.vp;
+      if (n.mode === 'teams' && cur.mode !== 'teams' && vpNow === 10) { n = { ...n, vp: 20 }; }
+      if (n.mode === 'solo' && cur.mode === 'teams' && vpNow === 20) { n = { ...n, vp: 10 }; }
+      s.mode = n.mode;
+    }
     if ([2, 3].includes(n.teamSize)) s.teamSize = n.teamSize;
     if (Number.isInteger(n.vp) && n.vp >= 3 && n.vp <= 30) s.vp = n.vp;
     if ([0, 30, 45, 60, 90, 120, 180, 300].includes(n.turnTime)) s.turnTime = n.turnTime;
