@@ -6,7 +6,7 @@ const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
 const GAMES = Object.create(null);
-for (const g of ['inselreich', 'vier', 'ludo', 'murmel', 'schach', 'farbwirbel', 'tiefstapler', 'agentenzoff', 'ohrwurm']) { const G = require('./games/' + g); GAMES[G.id] = G; }
+for (const g of ['inselreich', 'vier', 'ludo', 'murmel', 'schach', 'farbwirbel', 'tiefstapler', 'agentenzoff', 'feldzug', 'ohrwurm']) { const G = require('./games/' + g); GAMES[G.id] = G; }
 const PORT = process.env.PORT || 3000;
 const PUB = path.join(__dirname, 'public');
 const DATA = path.join(__dirname, 'data');
