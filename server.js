@@ -595,3 +595,10 @@ server.listen(PORT, () => {
     if (n.family === 'IPv4' && !n.internal) console.log(`  im Netzwerk:  http://${n.address}:${PORT}`);
   }
 });
+
+// Wach halten: auf Render ruft sich der Server alle 10 Minuten selbst über seine öffentliche Adresse auf,
+// damit er nicht nach 15 Minuten einschläft (die GitHub-Action läuft dafür zu unzuverlässig).
+if (process.env.RENDER_EXTERNAL_URL) {
+  const pingSelf = () => fetch(process.env.RENDER_EXTERNAL_URL + '/status').catch(() => {});
+  setInterval(pingSelf, 10 * 60 * 1000).unref();
+}
