@@ -1329,3 +1329,7 @@ button.az-plan:hover { transform: translateY(-5px); border-color: #ffd43b; }
 
 .az-carry { filter: drop-shadow(0 0 4px #ffd43b) drop-shadow(0 2px 2px rgba(0, 0, 0, .5)); animation: azBob 1.2s ease-in-out infinite; }
 @keyframes azBob { 50% { transform: translateY(-4px); } }
+/* Teamrand um die Botschaft: Schwarz-Team schwarz, Weiß-Team weiß */
+.az-emb-team { stroke-width: 22; stroke-linejoin: round; }
+.az-emb-team.b { stroke: #14161b; }
+.az-emb-team.w { stroke: #f4f6fa; }

@@ -194,10 +194,10 @@ BG.agentenzoff = {
         // Botschaft = Platte in Teamfarbe mit zwei Plätzen für Spione und einer Mulde für die Akte
         const slot = AZ_PLATE[n.role];
         nodes += `<g class="az-node emb" data-node="${n.id}" transform="translate(${n.x} ${n.y})">
-          <rect x="-84" y="-74" width="168" height="146" rx="34" fill="${col}" class="az-emb" stroke="${st}"/>
+          <rect x="-84" y="-74" width="168" height="146" rx="34" fill="${col}" class="az-emb-team ${n.role % 2 ? 'w' : 'b'}"/><rect x="-84" y="-74" width="168" height="146" rx="34" fill="${col}" class="az-emb" stroke="${st}"/>
           <path transform="translate(0 -38) scale(1.25)" d="${AZ_BAZONG}" fill="${slot}" stroke="${st}" stroke-width="2.4"/>
           <circle cx="-36" cy="26" r="30" fill="${slot}" stroke="${st}" stroke-width="3"/><circle cx="36" cy="26" r="30" fill="${slot}" stroke="${st}" stroke-width="3"/>
-          <text y="96" class="az-emb-t">${AZ_ROLE[n.role]}</text><circle r="78" class="az-hit"/></g>`;
+          <circle r="78" class="az-hit"/></g>`;
       } else if (n.kind === 'cross') {
         nodes += `<g class="az-node cross" data-node="${n.id}" transform="translate(${n.x} ${n.y})"><circle r="38" class="az-cross"/><path d="M-14 0 Q0 -14 14 0 Q0 14 -14 0z" fill="#fff"/><circle r="5" fill="#13233a"/><circle r="44" class="az-hit"/></g>`;
       } else {
