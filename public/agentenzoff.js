@@ -68,9 +68,11 @@ function azCoinSvg(id) {
 let azCoinN = 0;
 const azCoin = (px = 18) => `<svg class="az-coin-ic" viewBox="-52 -52 104 104" width="${px}" height="${px}">${azCoinSvg('c' + (azCoinN++))}</svg>`;
 const azTrapIc = (t, px = 22) => `<svg class="az-coin-ic" viewBox="-52 -52 104 104" width="${px}" height="${px}">${azTrapSvg(t, 100)}</svg>`;
+// Bazong-Form (kleiner Kopf, schmaler Hals, dicker Bauch), liegend, Mitte bei 0
+const AZ_BAZONG = 'M-16 -6 L-1.1 -6 A20 20 0 1 1 -1.1 6 L-16 6 A11 11 0 1 1 -16 -6 Z';
 function azAkteSvg(team, x = 0, y = 0, s = 1) {
   const c = team === 0 ? '#26272c' : '#f3f4f7', st = team === 0 ? '#f5b942' : '#b07a10';
-  return `<g transform="translate(${x} ${y}) scale(${s})" class="az-akte"><path d="M-14 -9 h9 l3 3 h16 v16 h-28z" fill="${c}" stroke="${st}" stroke-width="2.6" stroke-linejoin="round"/><rect x="-6" y="-1" width="12" height="5" rx="1" fill="${st}"/></g>`;
+  return `<g transform="translate(${x} ${y}) scale(${s * .42})" class="az-akte"><path d="${AZ_BAZONG}" fill="${c}" stroke="${st}" stroke-width="5" stroke-linejoin="round"/><path d="M8 -9 q8 -3 14 4" fill="none" stroke="${st}" stroke-width="3.5" stroke-linecap="round" opacity=".8"/></g>`;
 }
 // Spion im Profil (Hut, lange Nase, Mantel) – F = Füllung, I = Tinte
 function azInkSpy(x, y, s, F, I, flip) {
@@ -193,7 +195,7 @@ BG.agentenzoff = {
         const slot = AZ_PLATE[n.role];
         nodes += `<g class="az-node emb" data-node="${n.id}" transform="translate(${n.x} ${n.y})">
           <rect x="-84" y="-74" width="168" height="146" rx="34" fill="${col}" class="az-emb" stroke="${st}"/>
-          <path transform="translate(0 -38) scale(1.3 1.25) translate(0 38)" d="M-38 -38 C-38 -58 -8 -58 -6 -46 C-2 -40 2 -40 6 -46 C8 -58 38 -58 38 -38 C38 -18 8 -18 6 -30 C2 -36 -2 -36 -6 -30 C-8 -18 -38 -18 -38 -38 Z" fill="${slot}" stroke="${st}" stroke-width="3" opacity=".95"/>
+          <path transform="translate(0 -38) scale(1.25)" d="${AZ_BAZONG}" fill="${slot}" stroke="${st}" stroke-width="2.4"/>
           <circle cx="-36" cy="26" r="30" fill="${slot}" stroke="${st}" stroke-width="3"/><circle cx="36" cy="26" r="30" fill="${slot}" stroke="${st}" stroke-width="3"/>
           <text y="96" class="az-emb-t">${AZ_ROLE[n.role]}</text><circle r="78" class="az-hit"/></g>`;
       } else if (n.kind === 'cross') {
@@ -269,7 +271,7 @@ BG.agentenzoff = {
     g.akten.forEach(a => {
       if (a.carrier != null || !N[a.pos]) return;
       const nd = N[a.pos];
-      items += nd.kind === 'emb' ? azAkteSvg(a.team, nd.x + (a.pos === a.home ? 0 : 30), nd.y - 38 + (a.pos === a.home ? 0 : 6), 1.5) : azAkteSvg(a.team, nd.x + 26, nd.y - 28, 1.3);
+      items += nd.kind === 'emb' ? azAkteSvg(a.team, nd.x + (a.pos === a.home ? 0 : 20), nd.y - 38 + (a.pos === a.home ? 0 : 8), a.pos === a.home ? 2.5 : 1.8) : azAkteSvg(a.team, nd.x + 26, nd.y - 28, 1.3);
     });
     $('#azItems').innerHTML = items;
     // Markierungen: Ziele
