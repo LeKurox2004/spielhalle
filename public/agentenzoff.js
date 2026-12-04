@@ -48,12 +48,28 @@ function azTrapSvg(t, size = 44) {
   const I = '#1c2433';
   const star = Array.from({ length: 32 }, (_, k) => { const r = k % 2 ? 31 : 43, w = k * Math.PI / 16; return (r * Math.cos(w)).toFixed(1) + ',' + (r * Math.sin(w)).toFixed(1); }).join(' ');
   const field = t === 'gift' ? '<rect x="-25" y="-25" width="50" height="50" fill="#111"/>' : '<rect x="-25" y="-25" width="50" height="50" fill="#111" transform="rotate(45)"/>';
-  const ic = t === 'schlange'
+  const ic = azTrapIcon(t);
+  return `<g class="az-trap" transform="scale(${size / 100})"><circle r="50" fill="#8ec5e6" stroke="${I}" stroke-width="2.5"/><circle r="45" fill="none" stroke="${I}" stroke-width="1.2"/><polygon points="${star}" fill="#f08cb4" stroke="${I}" stroke-width="1.2"/>${field}${ic}</g>`;
+}
+function azTrapIcon(t) {
+  const I = '#1c2433';
+  return t === 'schlange'
     ? `<path d="M2 26 C-14 20 14 8 -2 -2 C-12 -8 6 -14 0 -20" fill="none" stroke="#ffd43b" stroke-width="6" stroke-linecap="round"/><path d="M-6 -22 Q2 -32 10 -22 Q4 -16 -6 -22 Z" fill="#ffd43b"/><circle cx="3" cy="-23" r="1.6" fill="${I}"/>`
     : t === 'magnet'
     ? `<path d="M12 -12 H-6 A12 12 0 0 0 -6 12 H12" fill="none" stroke="#8ec5e6" stroke-width="9"/><path d="M10 -16.5 h8 v9 h-8z M10 7.5 h8 v9 h-8z" fill="#e0245e"/>`
     : `<path d="M-4 -20 h8 v6 l8 6 v24 h-24 v-24 l8 -6z" fill="#1f8a4c" stroke="#0b3d24" stroke-width="1.5"/><path d="M-8 2 l16 9 M8 2 l-16 9" stroke="#f4f1e6" stroke-width="3.2" stroke-linecap="round"/><circle cx="-9" cy="1" r="2.2" fill="#f4f1e6"/><circle cx="9" cy="1" r="2.2" fill="#f4f1e6"/><circle cx="-9" cy="12" r="2.2" fill="#f4f1e6"/><circle cx="9" cy="12" r="2.2" fill="#f4f1e6"/>`;
-  return `<g class="az-trap" transform="scale(${size / 100})"><circle r="50" fill="#8ec5e6" stroke="${I}" stroke-width="2.5"/><circle r="45" fill="none" stroke="${I}" stroke-width="1.2"/><polygon points="${star}" fill="#f08cb4" stroke="${I}" stroke-width="1.2"/>${field}${ic}</g>`;
+}
+// Fallen-Würfel (schräg von oben): vorne das gewürfelte Bild, oben und rechts die anderen beiden
+function azDieSvg(face, px = 60) {
+  const I = '#1c2433', others = ['schlange', 'magnet', 'gift'].filter(t => t !== face);
+  return `<svg class="az-die" viewBox="-4 -6 106 106" width="${px}" height="${px}">
+    <path d="M0 18 L20 -2 H98 L78 18 Z" fill="#e9e2cf" stroke="${I}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M78 18 L98 -2 V76 L78 96 Z" fill="#d6ceb8" stroke="${I}" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="0" y="18" width="78" height="78" rx="6" fill="#fbf6ea" stroke="${I}" stroke-width="3"/>
+    <g transform="translate(39 57) scale(.95)">${azTrapIcon(face)}</g>
+    <g transform="translate(49 8) scale(.42 .2)">${azTrapIcon(others[0])}</g>
+    <g transform="translate(88 47) scale(.2 .55) skewY(-45)">${azTrapIcon(others[1])}</g>
+  </svg>`;
 }
 // Taler: Goldmünze mit großem T und „EIN TALER“
 function azCoinSvg(id) {
@@ -342,8 +358,8 @@ BG.agentenzoff = {
           if (jailed.length) pre += `<div class="az-opt"><b>Knast</b><span>${jailed.length} Spion${jailed.length > 1 ? 'e' : ''} – tippe ihn an: Freikaufen 1 Taler</span></div>`;
           if (!g.pre.trap) pre += `<div class="az-opt"><b>Falle stellen</b> <span>2 Taler</span>${g.canTrap ? `<div class="az-row">${free.map(t => `<button class="btn sm ${this.mode === 'trap:' + t.t ? 'primary' : 'ghost'}" data-trap="${t.t}">${azTrapIc(t.t, 20)} ${AZ_TRAP[t.t]}</button>`).join('') || '<em>alle gestellt</em>'}</div>` : '<em>erst wenn eine Akte unterwegs ist</em>'}</div>`;
           if (placed.length && !g.pre.dice) pre += `<div class="az-opt"><b>Fallen-Würfel</b> <span>vorher zahlen</span><div class="az-row">${[1, 2, 3].map(n => `<button class="btn sm ghost" data-dice="${n}">${n}× (${[0, 1, 3, 5][n]} T)</button>`).join('')}</div></div>`;
-          if (g.dice && g.dice.left) pre += `<div class="az-opt"><b>Würfeln</b><span>noch ${g.dice.left}×</span><div class="az-row"><button class="btn sm primary" data-roll="1">Würfeln</button><button class="btn sm ghost" data-stopdice="1">Aufhören</button></div></div>`;
-          if (g.dice && g.dice.rolls.length) pre += `<div class="az-rolls">${g.dice.rolls.map(r => `<span>${AZ_TRAP[r.face]}${r.hit ? ' → ' + AZ_TRAP[r.hit] + ' weg' : ''}</span>`).join('')}</div>`;
+          if (g.dice && g.dice.left) pre += `<div class="az-opt"><b>Würfeln</b><span>noch ${g.dice.left}×</span><div class="az-row"><button class="btn sm primary" data-roll="1">${azDieSvg(['schlange', 'magnet', 'gift'][g.dice.rolls.length % 3], 20)} Würfeln</button><button class="btn sm ghost" data-stopdice="1">Aufhören</button></div></div>`;
+          if (g.dice && g.dice.rolls.length) pre += `<div class="az-rolls">${g.dice.rolls.map(r => `<span>${azDieSvg(r.face, 34)} ${AZ_TRAP[r.face]} – ${r.hit ? AZ_TRAP[r.hit] + ' ist weg!' : 'nichts passiert'}</span>`).join('')}</div>`;
           if (g.mole && !me.envUsed) pre += `<div class="az-opt"><b>Maulwurf entlarven</b><button class="btn sm ${this.mode === 'expose' ? 'primary' : 'ghost'}" data-expose="1">${this.mode === 'expose' ? 'Spion antippen…' : 'Umschlag öffnen'}</button></div>`;
           html += `<div class="az-box pre"><h3>Vor dem Zug</h3>${pre}</div>`;
         }
@@ -443,7 +459,15 @@ BG.agentenzoff = {
     if (f.k === 'card') SFX.play('dev');
     if (f.k === 'grab') { SFX.play('devplay'); banner('Akte geschnappt!', g.players[g.spies[f.s].owner].color); }
     if (f.k === 'trap') SFX.play('settlement');
-    if (f.k === 'roll') SFX.play('dice');
+    if (f.k === 'roll') {
+      SFX.play('dice');
+      const el = $('#azFlash');
+      if (el) {
+        el.innerHTML = `<div class="az-die-roll">${azDieSvg(f.face, 120)}</div><b>${AZ_TRAP[f.face]}${f.hit ? ' – ' + AZ_TRAP[f.hit] + ' ist weg!' : ' – nichts passiert'}</b>`;
+        el.className = 'az-flash'; void el.offsetWidth; el.className = 'az-flash show';
+        clearTimeout(this.flashT); this.flashT = setTimeout(() => { el.className = 'az-flash'; }, 2400);
+      }
+    }
     if (f.k === 'expose') { SFX.play(f.ok ? 'award' : 'robber'); banner(f.ok ? 'Maulwurf entlarvt!' : 'Falscher Verdacht!', g.players[f.p].color); }
     if (f.k === 'out') SFX.play('robber');
     if (f.k === 'bonus' && f.p === g.me) banner('Nochmal dran!', g.players[g.me].color);
