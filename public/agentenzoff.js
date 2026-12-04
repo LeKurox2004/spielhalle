@@ -256,7 +256,7 @@ BG.agentenzoff = {
       const role = s.owner, col = AZ_FILL[role], st = azStroke(role);
       let el = pieces.querySelector(`[data-spy="${s.id}"]`);
       if (!el) { el = document.createElementNS(SVGNS, 'g'); el.setAttribute('data-spy', s.id); el.setAttribute('class', 'az-spy'); pieces.appendChild(el); }
-      const inner = `${azSpySvg(col, st, 0, 0, s.pos === 'K' ? 1.1 : 1.55)}${s.num != null ? `<g transform="translate(19 17) scale(1.35)"><circle r="10" class="az-num ${s.pub ? 'pub' : ''}"/><text y="4.5" class="az-num-t">${s.num || '–'}</text></g>` : ''}${s.carry != null ? azAkteSvg(g.akten[s.carry].team, -22, -30, 1.05) : ''}<circle r="30" class="az-hit"/>`;
+      const inner = `${azSpySvg(col, st, 0, 0, s.pos === 'K' ? 1.1 : 1.55)}${s.num != null ? `<g transform="translate(19 17) scale(1.35)"><circle r="10" class="az-num ${s.pub ? 'pub' : ''}"/><text y="4.5" class="az-num-t">${s.num || '–'}</text></g>` : ''}${s.carry != null ? `<g class="az-carry">${azAkteSvg(g.akten[s.carry].team, 0, -44, 1.7)}</g>` : ''}<circle r="30" class="az-hit"/>`;
       if (el.dataset.h !== inner) { el.innerHTML = inner; el.dataset.h = inner; }
       el.style.transform = `translate(${x}px, ${y}px)`;
       el.classList.toggle('sel', this.sel === s.id);
