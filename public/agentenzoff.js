@@ -189,11 +189,13 @@ BG.agentenzoff = {
       if (n.kind === 'emb') {
         const col = AZ_FILL[n.role];
         const st = azStroke(n.role);
-        nodes += `<g class="az-node emb" data-node="${n.id}" transform="translate(${n.x} ${n.y})"><rect x="-90" y="-50" width="180" height="112" rx="14" class="az-plate" style="fill:${AZ_PLATE[n.role]}"/>
-          <rect x="-74" y="-44" width="148" height="96" rx="10" fill="${col}" class="az-emb" stroke="${st}"/>
-          ${[-52, -26, 26, 52].map(x => `<rect x="${x - 5}" y="-34" width="10" height="78" rx="3" fill="none" stroke="${st}" stroke-width="2.5" opacity=".55"/>`).join('')}
-          <path d="M-86 -40 L0 -96 L86 -40 Z" fill="${col}" stroke="${st}" stroke-width="5" stroke-linejoin="round"/>
-                    <text y="88" class="az-emb-t">${AZ_ROLE[n.role]}</text><circle r="74" class="az-hit"/></g>`;
+        // Botschaft = Platte in Teamfarbe mit zwei Plätzen für Spione und einer Mulde für die Akte
+        const slot = AZ_PLATE[n.role];
+        nodes += `<g class="az-node emb" data-node="${n.id}" transform="translate(${n.x} ${n.y})">
+          <rect x="-84" y="-74" width="168" height="146" rx="34" fill="${col}" class="az-emb" stroke="${st}"/>
+          <path transform="translate(0 -38) scale(1.3 1.25) translate(0 38)" d="M-38 -38 C-38 -58 -8 -58 -6 -46 C-2 -40 2 -40 6 -46 C8 -58 38 -58 38 -38 C38 -18 8 -18 6 -30 C2 -36 -2 -36 -6 -30 C-8 -18 -38 -18 -38 -38 Z" fill="${slot}" stroke="${st}" stroke-width="3" opacity=".95"/>
+          <circle cx="-36" cy="26" r="30" fill="${slot}" stroke="${st}" stroke-width="3"/><circle cx="36" cy="26" r="30" fill="${slot}" stroke="${st}" stroke-width="3"/>
+          <text y="96" class="az-emb-t">${AZ_ROLE[n.role]}</text><circle r="78" class="az-hit"/></g>`;
       } else if (n.kind === 'cross') {
         nodes += `<g class="az-node cross" data-node="${n.id}" transform="translate(${n.x} ${n.y})"><circle r="38" class="az-cross"/><path d="M-14 0 Q0 -14 14 0 Q0 14 -14 0z" fill="#fff"/><circle r="5" fill="#13233a"/><circle r="44" class="az-hit"/></g>`;
       } else {
@@ -246,8 +248,8 @@ BG.agentenzoff = {
       if (s.pos === 'K') { const k = jailCount[s.owner] = (jailCount[s.owner] || 0); jailCount[s.owner]++; [x, y] = this.jailSpot(g, s.owner, k); }
       else {
         const grp = groups[s.pos], k = grp.indexOf(s), n = grp.length, nd = N[s.pos];
-        const spread = nd.kind === 'emb' ? 42 : 30;
-        x = nd.x + (n > 1 ? (k - (n - 1) / 2) * spread : 0); y = nd.y + (n > 2 && nd.kind !== 'emb' ? (k % 2 ? 10 : -10) : 0) + (nd.kind === 'emb' ? 14 : 0);
+        const spread = nd.kind === 'emb' ? (n <= 2 ? 72 : 50) : 30;
+        x = nd.x + (n > 1 ? (k - (n - 1) / 2) * spread : nd.kind === 'emb' ? -36 : 0); y = nd.y + (n > 2 && nd.kind !== 'emb' ? (k % 2 ? 10 : -10) : 0) + (nd.kind === 'emb' ? 26 : 0);
       }
       const role = s.owner, col = AZ_FILL[role], st = azStroke(role);
       let el = pieces.querySelector(`[data-spy="${s.id}"]`);
@@ -267,7 +269,7 @@ BG.agentenzoff = {
     g.akten.forEach(a => {
       if (a.carrier != null || !N[a.pos]) return;
       const nd = N[a.pos];
-      items += nd.kind === 'emb' ? azAkteSvg(a.team, nd.x + (a.pos === a.home ? 0 : 36), nd.y - 56, 1.5) : azAkteSvg(a.team, nd.x + 26, nd.y - 28, 1.3);
+      items += nd.kind === 'emb' ? azAkteSvg(a.team, nd.x + (a.pos === a.home ? 0 : 30), nd.y - 38 + (a.pos === a.home ? 0 : 6), 1.5) : azAkteSvg(a.team, nd.x + 26, nd.y - 28, 1.3);
     });
     $('#azItems').innerHTML = items;
     // Markierungen: Ziele
