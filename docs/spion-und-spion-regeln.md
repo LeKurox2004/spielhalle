@@ -4,6 +4,12 @@ Neu aufgeschrieben nach den Fotos der Originalanleitung.
 Stellen mit **⚠ Auslegung** stehen so nicht eindeutig in der Anleitung. Dort wurde eine Regel ergänzt oder gedeutet.
 Seite 13 (Verräter) fehlt im Original. Die Verräter-Regel ist darum **⚠ nachgebaut**.
 
+### Unsere Hausregeln (so spielt es auch die Spielhalle)
+
+- **Karten:** Keine Auswahl aus 3 Karten. Du ziehst immer die **oberste** Karte deines Teamstapels, danach kommt sie wieder **unter den Stapel**.
+- **Kein Verräter-Umschlag:** Die Auswahl am Anfang gibt es bei uns nicht. In der Spielhalle lässt sich der Umschlag in den Einstellungen („Maulwurf-Umschlag“) wieder einschalten.
+- **Zillionen im Team:** Partner dürfen sich jederzeit Zillionen schenken oder tauschen.
+
 In der Spielhalle heißt das Spiel **Agentenzoff**. Die Begriffe sind dort umbenannt:
 
 | Original | Agentenzoff |

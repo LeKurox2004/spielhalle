@@ -5,6 +5,7 @@ const { BaseGame, sanitizeBySpec, TIMES } = require('./base');
 
 const SETTINGS = [
   { key: 'turnTime', label: 'Zugzeit', type: 'seg', options: TIMES },
+  { key: 'mole', label: 'Maulwurf-Umschlag', type: 'seg', options: [['off', 'Aus'], ['on', 'An']] },
 ];
 // Rollen = Sitzreihenfolge: 0 Schwarz, 1 Weiß, 2 Rot (schwarz-rot), 3 Blau (weiß-blau)
 const ROLE = [
@@ -21,6 +22,9 @@ const BEATS = { schlange: 'magnet', magnet: 'gift', gift: 'schlange' };
 const DIE_COST = [0, 1, 3, 5];
 // 11 Einsatzkarten pro Team
 const DECK = ['m2', 'm2', 'm2', 'm3', 'm3', 'm4', 'pause', 'scheck', 'grau', 'spaeh', 'pech'];
+// jede Karte hat ihr eigenes Motiv: „Art.Nr“ (z. B. m2.1 = zweite 2er-Karte)
+const DECK_IDS = DECK.map((c, i) => c + '.' + DECK.slice(0, i).filter(x => x === c).length);
+const kindOf = id => String(id).split('.')[0];
 const CARD_DE = { m2: '2 Felder vor', m3: '3 Felder vor', m4: '4 Felder vor', pause: 'Pause', scheck: 'Scheck: +3 Taler', grau: 'Lady Grau hilft', spaeh: 'Spähen', pech: 'Pech gehabt' };
 const PICK = ['A', 'B', 'C'];
 
@@ -94,7 +98,7 @@ class Game extends BaseGame {
     });
     this.akten = this.players.map((p, i) => ({ id: i, team: p.team, home: p.emb, pos: p.emb, carrier: null }));
     this.traps = TRAPS.map(t => ({ t, pos: null }));
-    this.decks = [shuffle([...DECK]), shuffle([...DECK])];
+    this.decks = [shuffle([...DECK_IDS]), shuffle([...DECK_IDS])];
     this.known = [new Set(), new Set()];     // Spion-IDs, deren Nummer das Team kennt
     this.revealed = new Set();               // öffentlich bekannt
     this.cur = 0;                            // Schwarz fängt immer an
@@ -102,7 +106,9 @@ class Game extends BaseGame {
     this.step = null;
     this.pre = null; this.card = null; this.zoff = null; this.lastZoff = null; this.lastCard = null; this.dice = null;
     this.deadline = Date.now() + Math.max(this.T || 0, 45000);
-    this.addLog(null, 'Jeder bestimmt geheim die Nummer des Maulwurfs beim Gegner');
+    this.mole = settings.mole === 'on';
+    if (this.mole) this.addLog(null, 'Jeder bestimmt geheim die Nummer des Maulwurfs beim Gegner');
+    else { this.players.forEach(p => { p.env.num = 1; p.env.used = true; }); this.startTurns(); }
   }
   /* ---------- Hilfen ---------- */
   team(p) { return this.players[p].team; }
@@ -195,7 +201,7 @@ class Game extends BaseGame {
   }
   startTurns() {
     this.phase = 'play';
-    this.addLog(null, 'Alle Umschläge sind versteckt – Schwarz beginnt');
+    this.addLog(null, this.mole ? 'Alle Umschläge sind versteckt – Schwarz beginnt' : 'Schwarz beginnt');
     this.beginTurnOf(0, true);
   }
   beginTurnOf(i, first) {
@@ -290,6 +296,7 @@ class Game extends BaseGame {
   a_expose(p, { s }) {
     if (!this.myStep(p, 'pre')) return 'Nur vor deinem Zug';
     const pl = this.players[p], env = pl.env;
+    if (!this.mole) return 'Ohne Maulwurf-Regel';
     if (env.used) return 'Dein Umschlag ist schon offen';
     const sp = this.spies[s];
     if (!sp || sp.owner !== env.target || sp.pos === 'X') return `Wähle einen Spion von ${ROLE[env.target].name}`;
@@ -437,19 +444,30 @@ class Game extends BaseGame {
       this.endTurn();
     }
   }
+  // Taler an den Partner schenken (jederzeit während des Spiels)
+  a_give(p, { n }) {
+    if (this.phase !== 'play') return 'Nicht jetzt';
+    const q = this.partner(p);
+    if (q < 0) return 'Nur zu viert';
+    if (this.players[q].out) return 'Dein Partner ist ausgeschieden';
+    if (!(n >= 1 && n <= this.players[p].money)) return 'So viele Taler hast du nicht';
+    this.players[p].money -= n; this.players[q].money += n;
+    this.addLog(p, `schenkt ${this.players[q].name} ${n} Taler`);
+    this.fx.push({ k: 'give', p, q, n });
+    return null;
+  }
   /* ---------- Einsatzkarten ---------- */
-  a_card(p, { pos }) {
+  a_card(p) {
     if (!this.myStep(p, 'pre', 'bonus')) return 'Du bist nicht dran';
     if (this.dice && this.dice.left) return 'Erst fertig würfeln';
-    if (![0, 1, 2].includes(pos)) return 'Erste, zweite oder dritte Karte';
     this.dice = null;
     const deck = this.decks[this.team(p)];
-    const top3 = deck.splice(0, 3);
-    const c = top3.splice(pos, 1)[0];
-    deck.push(...top3, c);           // nicht genommene in gleicher Reihenfolge unten, dann die genutzte
-    this.lastCard = { p, c, pos, t: Date.now() };
-    this.fx.push({ k: 'card', p, c, pos });
-    this.addLog(p, `nimmt die ${pos + 1}. Karte: ${CARD_DE[c]}`);
+    const id = deck.shift();          // oberste Karte ziehen …
+    deck.push(id);                    // … und wieder unter den Stapel
+    const c = kindOf(id);
+    this.lastCard = { p, c, id, t: Date.now() };
+    this.fx.push({ k: 'card', p, c, id });
+    this.addLog(p, `zieht eine Karte: ${CARD_DE[c]}`);
     const steps = { m2: 2, m3: 3, m4: 4 }[c] || 0;
     this.card = { c, steps };
     if (steps) {
@@ -516,7 +534,7 @@ class Game extends BaseGame {
     if (this.phase === 'ended') return 'Das Spiel ist vorbei';
     if (!m || typeof m.a !== 'string') return 'Unbekannte Aktion';
     if (this.players[p].out) return 'Du bist ausgeschieden';
-    const ok = ['envelope', 'free', 'trap', 'dice', 'roll', 'stopDice', 'expose', 'move', 'card', 'target', 'zoff', 'spaeh', 'grauTrap', 'grauAttack', 'grauDone'];
+    const ok = ['envelope', 'give', 'free', 'trap', 'dice', 'roll', 'stopDice', 'expose', 'move', 'card', 'target', 'zoff', 'spaeh', 'grauTrap', 'grauAttack', 'grauDone'];
     if (!ok.includes(m.a)) return 'Unbekannte Aktion';
     for (const k of ['s', 'num', 'n', 'pos']) if (k in m && !Number.isInteger(m[k])) return 'Ungültig';
     return this['a_' + m.a](p, m) || null;
@@ -543,7 +561,7 @@ class Game extends BaseGame {
     if (this.step === 'grau') { this.a_grauDone(p); return; }
     // pre/bonus: ein Feld vor, sonst Karte
     const mv = this.movesFor(p, 1);
-    if (mv.length) this.a_move(p, rnd(mv)); else this.a_card(p, { pos: 0 });
+    if (mv.length) this.a_move(p, rnd(mv)); else this.a_card(p);
   }
   tick(now, online) {
     if (this.phase === 'ended') return false;
@@ -581,7 +599,7 @@ class Game extends BaseGame {
     });
     const z = this.zoff;
     return {
-      ...v, n: this.n, goal: this.goal, box: this.box, step: this.step,
+      ...v, n: this.n, mole: this.mole, goal: this.goal, box: this.box, step: this.step,
       board: { w: this.B.w, h: this.B.h, nodes: Object.values(this.B.nodes), edges: this.B.edges, dotted: this.B.dotted },
       spies: this.spies.map(s => ({ id: s.id, owner: s.owner, pos: s.pos, carry: s.carry, num: seeNum(s) ? s.num : null, pub: this.revealed.has(s.id) })),
       akten: this.akten.map(a => ({ id: a.id, team: a.team, home: a.home, pos: a.pos, carrier: a.carrier })),
@@ -781,7 +799,7 @@ function botAct(g, p, level) {
   // Hauptzug: 1 Feld oder Karte
   if (level === 'easy') {
     if (moves1.length && Math.random() < 0.6) return { a: 'move', ...rnd(moves1) };
-    return { a: 'card', pos: Math.floor(Math.random() * 3) };
+    return { a: 'card' };
   }
   let bestMove = null, bestVal = -Infinity;
   for (const m of moves1) { const v = scoreMove(g, p, m, level); if (v > bestVal) { bestVal = v; bestMove = m; } }
@@ -793,22 +811,21 @@ function botAct(g, p, level) {
     const base = evalState(g, p, level);
     if (c === 'scheck') return base + 9;
     if (c === 'grau') return base + (g.grauTargets(p).length ? 7 : 1);
-    if (c === 'spaeh') return base + 5 + (bestVal > -Infinity ? Math.max(0, bestVal - base) : 0);
+    if (c === 'spaeh') return base + (g.mole ? 5 : 0) + (bestVal > -Infinity ? Math.max(0, bestVal - base) : 0);
     if (c === 'pech') return base - (g.spies.some(s => s.owner === p && s.carry != null) ? 45 : 1);
     return base - 1;
   };
-  let cardPos = 0, cardV;
+  let cardV;
+  // der Experte merkt sich die Reihenfolge des Stapels und weiß, welche Karte oben liegt
+  const kinds = DECK.map(cardVal), avg = kinds.reduce((a, b) => a + b, 0) / kinds.length;
+  cardV = avg;
   if (level === 'expert') {
-    const vals = deck.slice(0, 3).map(cardVal);
-    cardPos = vals.indexOf(Math.max(...vals)); cardV = vals[cardPos];
-  } else {
-    // Durchschnitt über alle Kartenarten
-    const kinds = DECK.map(cardVal);
-    cardV = kinds.reduce((a, b) => a + b, 0) / kinds.length;
-    cardPos = Math.floor(Math.random() * 3);
+    // der Experte kennt die oberste Karte: gute nimmt er sicher mit, Pech mit eigener Akte vermeidet er
+    const top = kindOf(deck[0]), v = cardVal(top);
+    cardV = top === 'pech' && g.spies.some(s => s.owner === p && s.carry != null) ? v : Math.max(avg, v);
   }
   if (bestMove && bestVal >= cardV - (level === 'medium' ? 4 : 0)) return { a: 'move', ...bestMove };
-  return { a: 'card', pos: cardPos };
+  return { a: 'card' };
 }
 function best(arr, f) { let b = arr[0], bv = -Infinity; for (const x of arr) { const v = f(x); if (v > bv) { bv = v; b = x; } } return b; }
 
@@ -829,7 +846,7 @@ module.exports = {
   minPlayers: 2, maxPlayers: 4, cats: ['brett', 'gruppe'],
   countOk: n => n === 2 || n === 4, countMsg: 'Agentenzoff geht zu zweit oder zu viert',
   Game, SETTINGS,
-  defaultSettings: () => ({ turnTime: 60 }),
+  defaultSettings: () => ({ turnTime: 60, mole: 'off' }),
   sanitize: (cur, input) => sanitizeBySpec(SETTINGS, cur, input),
-  _test: { BOARDS, DECK, BEATS, DIE_COST, dist, clone, scoreMove, evalState },
+  _test: { BOARDS, DECK, DECK_IDS, BEATS, DIE_COST, dist, clone, scoreMove, evalState },
 };
