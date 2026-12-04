@@ -10,6 +10,29 @@ const AZ_CARD = {
   spaeh: ['Spähen', 'Sieh die Nummer eines Feind-Spions – dann nochmal dran'], pech: ['Pech', 'Deine Spione verlieren ihre Akten'],
 };
 const AZ_PLAN = { A: 'Keule', B: 'Schleuder', C: 'Dynamit' };
+// Kampfkarte „Geheimplan“: Waffe oben, Buchstabe unten links, Spion unten rechts
+// look: 0 = Team Schwarz (gefüllt), 1 = Team Weiß (umrandet), 'g' = Lady Grau
+function azPlanArt(c, look) {
+  const I = '#1c2433', P = '#ef6f9a';
+  const coat = look === 0 ? I : look === 'g' ? '#b9b9b9' : '#fbf6ea';
+  const weapon = c === 'A'
+    ? `<g transform="rotate(38 34 26)"><path d="M31 46 L30 30 Q24 10 34 4 Q45 8 39 30 L37 46 Q34 50 31 46 Z" fill="#9c4f86" stroke="${I}" stroke-width="1.6"/><path d="M33 10 l3 2 M36 16 l3 1 M31 18 l2 2 M35 23 l3 1 M32 27 l2 1" stroke="${I}" stroke-width=".9"/></g>`
+    : c === 'B'
+    ? `<path d="M22 46 L26 30 Q18 22 22 10 M26 30 Q34 22 38 12" fill="none" stroke="#8f3f6e" stroke-width="5" stroke-linecap="round"/><path d="M22 11 Q30 22 38 13" fill="none" stroke="${I}" stroke-width="1.1"/><path d="M27 15 h10 l3 6 h-12 z" fill="#5cc3e8" stroke="${I}" stroke-width="1.3"/>`
+    : `<g transform="rotate(-35 30 26)"><rect x="18" y="16" width="26" height="12" rx="2" fill="#e0245e" stroke="${I}" stroke-width="1.6"/><path d="M22 16 v12 M28 16 v12 M34 16 v12" stroke="${I}" stroke-width=".6" opacity=".5"/><path d="M44 22 q5 -2 6 -7" fill="none" stroke="${I}" stroke-width="1.6"/><path d="M50 15 l2 -3 M50 15 l3 0 M50 15 l0 -3" stroke="#f5a623" stroke-width="1.4" stroke-linecap="round"/></g>`;
+  const letter = look === 0
+    ? `<text x="15" y="90" text-anchor="middle" font-size="26" font-weight="900" font-family="Georgia, serif" fill="${I}">${c}</text>`
+    : `<text x="15" y="90" text-anchor="middle" font-size="26" font-weight="400" font-family="Georgia, serif" fill="#fbf6ea" stroke="${I}" stroke-width="1">${c}</text>`;
+  const spy = `<g stroke="${I}" stroke-width="1.5" stroke-linejoin="round">
+      <path d="M36 98 L34 74 Q42 66 52 70 L58 98 Z" fill="${coat}"/>
+      <path d="M38 66 Q37 58 44 57 Q51 57 51 65 Q49 71 43 71 Z" fill="#fbf6ea"/>
+      <path d="M41 63 L27 77 L45 68 Z" fill="${P}"/>
+      <path d="M39 62 h12" stroke-width="3"/>
+      <path d="M30 56 L58 52" stroke-width="2.2"/><path d="M38 55 Q42 43 52 52 Z" fill="${coat}"/><path d="M39 52 Q45 50 51 51" stroke="${look === 0 ? '#fbf6ea' : I}" stroke-width="1.2"/>
+      <path d="M44 84 q4 -3 6 2" fill="${P}"/>
+    </g>`;
+  return `<svg viewBox="0 0 60 100" class="az-plansvg"><rect x="1" y="1" width="58" height="98" rx="5" fill="#fbf6ea" stroke="#d8cfbb" stroke-width="1.5"/><g transform="translate(30 30) scale(1.22) translate(-30 -27)">${weapon}</g><text x="15" y="62" text-anchor="middle" font-size="6" font-family="Arial, sans-serif" fill="${I}">Geheim-</text><text x="15" y="68.5" text-anchor="middle" font-size="6" font-family="Arial, sans-serif" fill="${I}">plan</text>${letter}${spy}</svg>`;
+}
 const azStroke = role => role === 1 ? '#2a2d35' : role === 3 ? '#0d3b66' : '#fff';
 const AZ_FILL = ['#1d1f25', '#f4f6fa', '#d63a5a', '#4aa8ff']; // Figuren/Botschaften (Spielerfarbe ist für Schrift)
 
@@ -19,12 +42,31 @@ function azSpySvg(color, stroke, x = 0, y = 0, s = 1) {
     <ellipse cx="0" cy="-12" rx="19" ry="5.5" fill="${color}" stroke="${stroke}" stroke-width="3"/><path d="M-7 -13 Q0 -30 7 -13" fill="${color}" stroke="${stroke}" stroke-width="3"/>
     <path d="M-3 -4 L-14 4 L-2 1 Z" fill="${stroke}" opacity=".85"/></g>`;
 }
+// Fallen-Münze: hellblaue Scheibe, rosa Zackenstern, schwarzes Feld, Motiv in der Mitte (Maße auf 100 gerechnet)
 function azTrapSvg(t, size = 44) {
-  const ic = t === 'schlange' ? '<path d="M-10 12 C-14 2 8 4 4 -4 C0 -12 -12 -6 -6 -14" fill="none" stroke="#ffd43b" stroke-width="5" stroke-linecap="round"/><circle cx="-6" cy="-14" r="4" fill="#ffd43b"/>'
-    : t === 'magnet' ? '<path d="M-10 -10 V2 A10 10 0 0 0 10 2 V-10" fill="none" stroke="#ff4d6d" stroke-width="7"/><path d="M-13.5 -12 h7 M6.5 -12 h7" stroke="#dfe6ee" stroke-width="5"/>'
-    : '<path d="M-5 -15 h10 v6 l6 6 v16 h-22 v-16 l6 -6z" fill="#2fbf71" stroke="#0b3d24" stroke-width="2"/><path d="M-5 4 l10 6 M5 4 l-10 6" stroke="#fff" stroke-width="2.5"/>';
-  return `<g class="az-trap"><circle r="${size / 2}" fill="#13233a" stroke="#ff6b6b" stroke-width="3" stroke-dasharray="6 4"/>${ic}</g>`;
+  const I = '#1c2433';
+  const star = Array.from({ length: 32 }, (_, k) => { const r = k % 2 ? 31 : 43, w = k * Math.PI / 16; return (r * Math.cos(w)).toFixed(1) + ',' + (r * Math.sin(w)).toFixed(1); }).join(' ');
+  const field = t === 'gift' ? '<rect x="-25" y="-25" width="50" height="50" fill="#111"/>' : '<rect x="-25" y="-25" width="50" height="50" fill="#111" transform="rotate(45)"/>';
+  const ic = t === 'schlange'
+    ? `<path d="M2 26 C-14 20 14 8 -2 -2 C-12 -8 6 -14 0 -20" fill="none" stroke="#ffd43b" stroke-width="6" stroke-linecap="round"/><path d="M-6 -22 Q2 -32 10 -22 Q4 -16 -6 -22 Z" fill="#ffd43b"/><circle cx="3" cy="-23" r="1.6" fill="${I}"/>`
+    : t === 'magnet'
+    ? `<path d="M12 -12 H-6 A12 12 0 0 0 -6 12 H12" fill="none" stroke="#8ec5e6" stroke-width="9"/><path d="M10 -16.5 h8 v9 h-8z M10 7.5 h8 v9 h-8z" fill="#e0245e"/>`
+    : `<path d="M-4 -20 h8 v6 l8 6 v24 h-24 v-24 l8 -6z" fill="#1f8a4c" stroke="#0b3d24" stroke-width="1.5"/><path d="M-8 2 l16 9 M8 2 l-16 9" stroke="#f4f1e6" stroke-width="3.2" stroke-linecap="round"/><circle cx="-9" cy="1" r="2.2" fill="#f4f1e6"/><circle cx="9" cy="1" r="2.2" fill="#f4f1e6"/><circle cx="-9" cy="12" r="2.2" fill="#f4f1e6"/><circle cx="9" cy="12" r="2.2" fill="#f4f1e6"/>`;
+  return `<g class="az-trap" transform="scale(${size / 100})"><circle r="50" fill="#8ec5e6" stroke="${I}" stroke-width="2.5"/><circle r="45" fill="none" stroke="${I}" stroke-width="1.2"/><polygon points="${star}" fill="#f08cb4" stroke="${I}" stroke-width="1.2"/>${field}${ic}</g>`;
 }
+// Taler: Goldmünze mit großem T und „EIN TALER“
+function azCoinSvg(id) {
+  const I = '#4a3000';
+  return `<g class="az-coin"><circle r="50" fill="#f2b51d" stroke="${I}" stroke-width="3"/><circle r="42" fill="#f7c63f" stroke="${I}" stroke-width="1.5"/>
+    <path id="azArcT${id}" d="M-34 0 A34 34 0 0 1 34 0" fill="none"/><path id="azArcB${id}" d="M-36 2 A36 36 0 0 0 36 2" fill="none"/>
+    <text font-size="15" font-weight="900" font-family="Georgia, serif" fill="${I}" letter-spacing="2"><textPath href="#azArcT${id}" startOffset="50%" text-anchor="middle">EIN</textPath></text>
+    <text font-size="14" font-weight="900" font-family="Georgia, serif" fill="${I}" letter-spacing="2"><textPath href="#azArcB${id}" startOffset="50%" text-anchor="middle" dominant-baseline="hanging">TALER</textPath></text>
+    <path d="M-20 -22 H20 V-10 H7 V24 H-7 V-10 H-20 Z" fill="#f9d566" stroke="${I}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M-16 -18 l6 6 M-6 -18 l6 6 M4 -18 l6 6 M-3 -6 l6 6 M-3 4 l6 6 M-3 14 l6 6" stroke="${I}" stroke-width="1.3" opacity=".55"/></g>`;
+}
+let azCoinN = 0;
+const azCoin = (px = 18) => `<svg class="az-coin-ic" viewBox="-52 -52 104 104" width="${px}" height="${px}">${azCoinSvg('c' + (azCoinN++))}</svg>`;
+const azTrapIc = (t, px = 22) => `<svg class="az-coin-ic" viewBox="-52 -52 104 104" width="${px}" height="${px}">${azTrapSvg(t, 100)}</svg>`;
 function azAkteSvg(team, x = 0, y = 0, s = 1) {
   const c = team === 0 ? '#26272c' : '#f3f4f7', st = team === 0 ? '#f5b942' : '#b07a10';
   return `<g transform="translate(${x} ${y}) scale(${s})" class="az-akte"><path d="M-14 -9 h9 l3 3 h16 v16 h-28z" fill="${c}" stroke="${st}" stroke-width="2.6" stroke-linejoin="round"/><rect x="-6" y="-1" width="12" height="5" rx="1" fill="${st}"/></g>`;
@@ -56,7 +98,7 @@ function azCardArt(c, id, team) {
   else if (c === 'm3') art = `<path d="M8 30 H52" stroke="${I}" stroke-width="2.4"/><path d="M30 30 V36" stroke="${I}" stroke-width="2"/><ellipse cx="28" cy="48" rx="14" ry="11" fill="${F}" stroke="${I}" stroke-width="2"/><path d="M41 46 L56 42 L56 48 L41 52" fill="${F}" stroke="${I}" stroke-width="2"/><path d="M20 60 L18 66 M36 60 L38 66 M12 66 H44" stroke="${I}" stroke-width="2"/><circle cx="24" cy="46" r="6" fill="#fbf6ea" stroke="${I}" stroke-width="1.6"/>${azInkSpy(24, 46, .42, F, I)}`;
   else if (c === 'm4') art = `<g transform="rotate(-40 30 46)"><path d="M30 18 Q40 30 38 60 H22 Q20 30 30 18 Z" fill="${F}" stroke="${I}" stroke-width="2"/><path d="M22 52 L14 64 L22 60 M38 52 L46 64 L38 60" fill="${F}" stroke="${I}" stroke-width="2" stroke-linejoin="round"/><path d="M25 61 L30 76 L35 61" fill="#fbf6ea" stroke="${I}" stroke-width="2"/><circle cx="30" cy="36" r="5" fill="#fbf6ea" stroke="${I}" stroke-width="1.6"/></g>${speed(64)}`;
   else if (c === 'pause') art = `<path d="M16 58 L20 74 H40 L44 58 Z" fill="#c9c3b5" stroke="${I}" stroke-width="2"/><text x="30" y="70" text-anchor="middle" font-size="6.5" font-weight="900" fill="${I}">ZEMENT</text>${azInkSpy(30, 40, 1, F, I)}<path d="M14 30 l-4 -3 M14 36 h-5 M46 30 l4 -3 M46 36 h5" stroke="${I}" stroke-width="1.5" stroke-linecap="round"/>`;
-  else if (c === 'scheck') art = `<circle cx="30" cy="48" r="17" fill="#f5c542" stroke="${I}" stroke-width="2.2"/><circle cx="30" cy="48" r="12.5" fill="none" stroke="${I}" stroke-width="1"/><text x="30" y="54" text-anchor="middle" font-size="15" font-weight="900" font-family="Fredoka, sans-serif" fill="${I}">+3</text><path d="M10 28 l4 4 M50 28 l-4 4 M30 24 v5" stroke="${I}" stroke-width="1.6" stroke-linecap="round"/>`;
+  else if (c === 'scheck') art = `<g transform="translate(30 46) scale(.34)">${azCoinSvg('k' + (azCoinN++))}</g><text x="30" y="76" text-anchor="middle" font-size="11" font-weight="900" font-family="Fredoka, sans-serif" fill="${I}">+3</text><path d="M10 28 l4 4 M50 28 l-4 4 M30 24 v5" stroke="${I}" stroke-width="1.6" stroke-linecap="round"/>`;
   else if (c === 'grau') art = `<path d="M30 40 L16 72 H44 Z" fill="#b9b9b9" stroke="${I}" stroke-width="2"/><path d="M16 72 H44 M20 64 H40 M24 56 H36 M18 68 L42 48 M24 72 L44 58" stroke="${I}" stroke-width=".8" opacity=".7"/><circle cx="30" cy="34" r="6" fill="#fbf6ea" stroke="${I}" stroke-width="2"/><ellipse cx="30" cy="29" rx="14" ry="3.5" fill="#b9b9b9" stroke="${I}" stroke-width="2"/><path d="M24 29 Q30 20 36 29" fill="#b9b9b9" stroke="${I}" stroke-width="2"/><path d="M27 34 h2 M31 34 h2" stroke="${I}" stroke-width="1.6"/><path d="M38 46 L50 38" stroke="${I}" stroke-width="1.6"/><path d="M48 34 l4 2 -2 4" fill="none" stroke="${I}" stroke-width="1.4"/>`;
   else if (c === 'spaeh') art = `${azInkSpy(26, 50, 1.1, F, I)}<g transform="translate(40 44)"><rect x="-3" y="-5" width="7" height="10" rx="2" fill="${F}" stroke="${I}" stroke-width="1.8"/><rect x="5" y="-5" width="7" height="10" rx="2" fill="${F}" stroke="${I}" stroke-width="1.8"/></g><path d="M52 40 l4 -3 M53 46 h4 M52 52 l4 3" stroke="${I}" stroke-width="1.4" stroke-linecap="round"/>`;
   else art = `${azInkSpy(30, 46, 1.15, F, I)}<path d="M34 46 q-2 6 0 9 q2 -3 0 -9 M38 44 q-2 7 0 11 q2 -4 0 -11" fill="#7cc3ff" stroke="${I}" stroke-width="1"/><path d="M20 30 q2 -4 6 -3" fill="none" stroke="${I}" stroke-width="1.4"/><path d="M14 72 q16 -6 32 0" fill="none" stroke="${I}" stroke-width="1.4" stroke-dasharray="2 3"/>`;
@@ -103,36 +145,67 @@ BG.agentenzoff = {
       const off = 7, r0 = (A.kind === 'emb' ? 78 : 36), r1 = (C.kind === 'emb' ? 78 : 36);
       const x0 = A.x + ux * r0, y0 = A.y + uy * r0, x1 = C.x - ux * r1, y1 = C.y - uy * r1;
       const dot = dotted.has(a + '>' + b);
-      // Spuren: schwarz in Pfeilrichtung, weiß entgegen
-      paths += `<line x1="${x0 + nx * off}" y1="${y0 + ny * off}" x2="${x1 + nx * off}" y2="${y1 + ny * off}" class="az-trk blk ${dot ? 'dot' : ''}"/>`;
-      paths += `<line x1="${x1 - nx * off}" y1="${y1 - ny * off}" x2="${x0 - nx * off}" y2="${y0 - ny * off}" class="az-trk wht ${dot ? 'dot' : ''}"/>`;
-      const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, ang = Math.atan2(dy, dx) * 180 / Math.PI;
-      paths += `<path d="M-6 -6 L4 0 L-6 6" class="az-chev blk" transform="translate(${mx + nx * off} ${my + ny * off}) rotate(${ang})"/>`;
-      paths += `<path d="M-6 -6 L4 0 L-6 6" class="az-chev wht" transform="translate(${mx - nx * off} ${my - ny * off}) rotate(${ang + 180})"/>`;
+      // Fußspuren: schwarze laufen in Pfeilrichtung, weiße entgegen (Sohle vorn, Absatz hinten)
+      const ang = Math.atan2(dy, dx) * 180 / Math.PI, len = Math.hypot(x1 - x0, y1 - y0);
+      const gap = dot ? 52 : 30, cnt = Math.max(2, Math.floor(len / gap));
+      if (dot) paths += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" class="az-trk dot"/>`;
+      for (let k = 0; k < cnt; k++) {
+        const f = (k + .5) / cnt, side = k % 2 ? 1 : -1;
+        const bx = x0 + (x1 - x0) * f, by = y0 + (y1 - y0) * f;
+        paths += `<g class="az-foot blk" transform="translate(${bx + nx * (off + 2 + side * 3)} ${by + ny * (off + 2 + side * 3)}) rotate(${ang})"><ellipse cx="3" cy="0" rx="7.5" ry="4.6"/><ellipse cx="-8.5" cy="0" rx="3.6" ry="3.4"/></g>`;
+        const wf = 1 - f;
+        const wx = x0 + (x1 - x0) * wf, wy = y0 + (y1 - y0) * wf;
+        paths += `<g class="az-foot wht" transform="translate(${wx - nx * (off + 2 + side * 3)} ${wy - ny * (off + 2 + side * 3)}) rotate(${ang + 180})"><ellipse cx="3" cy="0" rx="7.5" ry="4.6"/><ellipse cx="-8.5" cy="0" rx="3.6" ry="3.4"/></g>`;
+      }
     }
     // Knast in der Mitte
     const cx = B.w / 2, cy = B.h / 2;
     let jail = '';
+    const cell = (x, y) => `<g transform="translate(${x} ${y})"><circle r="19" class="az-cell"/><path d="M-8 -15 V15 M0 -18 V18 M8 -15 V15" class="az-bars"/></g>`;
+    const coin = (x, y, r) => `<g transform="translate(${x} ${y}) scale(${r / 50})">${azCoinSvg('map')}</g>`;
     if (g.n === 4) {
-      jail = `<circle cx="${cx}" cy="${cy}" r="165" class="az-jail"/><text x="${cx}" y="${cy + 6}" class="az-jail-t">KNAST</text>`;
+      let cells = '';
+      for (let o = 0; o < 4; o++) for (let k = 0; k < 3; k++) { const [x, y] = this.jailSpot(g, o, k); cells += cell(x, y); }
+      jail = `<circle cx="${cx}" cy="${cy}" r="168" class="az-roof"/><circle cx="${cx}" cy="${cy}" r="168" class="az-roof-t"/>
+        <circle cx="${cx}" cy="${cy}" r="142" class="az-floor"/>
+        ${[0, 90, 180, 270].map(a => `<line x1="${cx}" y1="${cy}" x2="${cx + Math.cos(a * Math.PI / 180) * 142}" y2="${cy + Math.sin(a * Math.PI / 180) * 142}" class="az-wall"/>`).join('')}
+        ${cells}<circle cx="${cx}" cy="${cy}" r="44" class="az-lawn"/>${coin(cx, cy, 34)}
+        <g transform="translate(${cx} ${cy - 112})"><rect x="-42" y="-13" width="84" height="24" rx="4" class="az-sign"/><text y="5" class="az-sign-t">KNAST</text></g>`;
     } else {
-      jail = `<rect x="${cx - 160}" y="${cy - 170}" width="200" height="110" rx="18" class="az-jail"/><rect x="${cx - 160}" y="${cy + 10}" width="200" height="110" rx="18" class="az-jail"/>
-        <text x="${cx - 60}" y="${cy - 40}" class="az-jail-t">KNAST</text>`;
+      let cells = '';
+      for (let o = 0; o < 2; o++) for (let k = 0; k < 3; k++) { const [x, y] = this.jailSpot(g, o, k); cells += cell(x, y); }
+      const palm = (x, y, f) => `<g transform="translate(${x} ${y}) scale(${f} 1)" class="az-palm"><path d="M0 0 Q6 -30 2 -58" class="az-trunk"/><path d="M2 -58 Q-24 -66 -40 -48 Q-20 -58 2 -58 Q-6 -84 -30 -92 Q-6 -78 2 -58 Q18 -86 44 -84 Q20 -74 2 -58 Q30 -62 44 -40 Q24 -56 2 -58Z"/></g>`;
+      jail = `<rect x="${cx - 185}" y="${cy - 132}" width="355" height="204" rx="60" class="az-island"/>
+        ${palm(cx + 140, cy + 60, -.55)}${palm(cx - 160, cy + 62, .5)}
+        <rect x="${cx - 160}" y="${cy - 108}" width="180" height="66" rx="8" class="az-floor"/><rect x="${cx - 166}" y="${cy - 118}" width="192" height="12" class="az-roof-s"/>
+        <rect x="${cx - 160}" y="${cy - 10}" width="180" height="66" rx="8" class="az-floor"/><rect x="${cx - 166}" y="${cy - 20}" width="192" height="12" class="az-roof-s"/>
+        ${cells}${coin(cx + 92, cy - 30, 34)}
+        <g transform="translate(${cx - 70} ${cy - 31})"><rect x="-42" y="-12" width="84" height="22" rx="4" class="az-sign"/><text y="5" class="az-sign-t">KNAST</text></g>`;
     }
     let nodes = '';
     for (const n of B.nodes) {
       if (n.kind === 'emb') {
         const col = AZ_FILL[n.role];
-        nodes += `<g class="az-node emb" data-node="${n.id}" transform="translate(${n.x} ${n.y})"><rect x="-74" y="-44" width="148" height="96" rx="18" fill="${col}" class="az-emb" stroke="${azStroke(n.role)}"/>
-          <path d="M-82 -38 L0 -92 L82 -38 Z" fill="${col}" stroke="${azStroke(n.role)}" stroke-width="5" stroke-linejoin="round"/>
-          <text y="84" class="az-emb-t">${AZ_ROLE[n.role]}</text><circle r="74" class="az-hit"/></g>`;
+        const st = azStroke(n.role);
+        nodes += `<g class="az-node emb" data-node="${n.id}" transform="translate(${n.x} ${n.y})"><rect x="-90" y="-50" width="180" height="112" rx="14" class="az-plate"/>
+          <rect x="-74" y="-44" width="148" height="96" rx="10" fill="${col}" class="az-emb" stroke="${st}"/>
+          ${[-52, -26, 26, 52].map(x => `<rect x="${x - 5}" y="-34" width="10" height="78" rx="3" fill="none" stroke="${st}" stroke-width="2.5" opacity=".55"/>`).join('')}
+          <path d="M-86 -40 L0 -96 L86 -40 Z" fill="${col}" stroke="${st}" stroke-width="5" stroke-linejoin="round"/>
+                    <text y="88" class="az-emb-t">${AZ_ROLE[n.role]}</text><circle r="74" class="az-hit"/></g>`;
       } else if (n.kind === 'cross') {
         nodes += `<g class="az-node cross" data-node="${n.id}" transform="translate(${n.x} ${n.y})"><circle r="38" class="az-cross"/><path d="M-14 0 Q0 -14 14 0 Q0 14 -14 0z" fill="#fff"/><circle r="5" fill="#13233a"/><circle r="44" class="az-hit"/></g>`;
       } else {
         nodes += `<g class="az-node" data-node="${n.id}" transform="translate(${n.x} ${n.y})"><circle r="34" class="az-field"/><circle r="44" class="az-hit"/></g>`;
       }
     }
-    svg.innerHTML = `<rect x="-30" y="-30" width="${B.w + 60}" height="${B.h + 60}" rx="40" class="az-bg"/>${jail}<g>${paths}</g><g id="azNodes">${nodes}</g><g id="azMarks"></g><g id="azItems"></g><g id="azPieces"></g>`;
+    const W = B.w, H = B.h;
+    const fin = (x, y) => `<g transform="translate(${x} ${y})" class="az-doodle"><path d="M-18 0 Q-4 -6 0 -30 Q8 -10 22 0"/><path d="M-34 6 q8 -6 16 0 t16 0 t16 0 t16 0"/></g>`;
+    const fish = (x, y) => `<g transform="translate(${x} ${y})" class="az-doodle"><path d="M-16 0 Q0 -12 14 0 Q0 12 -16 0 Z M14 0 l10 -8 v16 z"/><circle cx="-8" cy="-2" r="1.6"/></g>`;
+    const gull = (x, y) => `<g transform="translate(${x} ${y})" class="az-doodle"><path d="M-16 0 q8 -10 16 0 q8 -10 16 0"/></g>`;
+    const doodles = g.n === 4
+      ? fin(W * .5, H * .1) + fish(W * .08, H * .5) + gull(W * .9, H * .45) + fin(W * .5, H * .93) + gull(W * .2, H * .82) + fish(W * .82, H * .2)
+      : fin(W * .3, H * .66) + fish(W * .2, H * .38) + gull(W * .85, H * .62) + fish(W * .82, H * .35);
+    svg.innerHTML = `<rect x="-30" y="-30" width="${B.w + 60}" height="${B.h + 60}" rx="40" class="az-bg"/>${doodles}${jail}<g>${paths}</g><g id="azNodes">${nodes}</g><g id="azMarks"></g><g id="azItems"></g><g id="azPieces"></g>`;
     this.built = g.id + ':' + g.n;
   },
   jailSpot(g, owner, k) {
@@ -142,7 +215,7 @@ BG.agentenzoff = {
       const bx = cx + Math.cos(ang) * base, by = cy + Math.sin(ang) * base;
       return [bx + (k - 1) * 40 * Math.cos(ang + Math.PI / 2), by + (k - 1) * 40 * Math.sin(ang + Math.PI / 2)];
     }
-    return [cx - 125 + k * 55, owner === 0 ? cy - 112 : cy + 68];
+    return [cx - 135 + k * 55, owner === 0 ? cy - 74 : cy + 22];
   },
   update(g) {
     if (this.built !== g.id + ':' + g.n) this.build(g);
@@ -240,7 +313,7 @@ BG.agentenzoff = {
   panel(g) {
     const my = this.my(g), me = g.me >= 0 ? g.players[g.me] : null;
     const teamMoney = t => g.players.reduce((a, p) => a + (p.team === t ? p.money : 0), 0);
-    let html = `<div class="az-teams">${[0, 1].map(t => `<div class="az-team t${t}"><b>Team ${t ? 'Weiß' : 'Schwarz'}</b><span>${teamMoney(t)} / ${g.goal} Taler</span><i style="width:${Math.min(100, teamMoney(t) / g.goal * 100)}%"></i></div>`).join('')}</div>`;
+    let html = `<div class="az-teams">${[0, 1].map(t => `<div class="az-team t${t}"><b>Team ${t ? 'Weiß' : 'Schwarz'}</b><span>${azCoin(14)} ${teamMoney(t)} / ${g.goal} Taler</span><i style="width:${Math.min(100, teamMoney(t) / g.goal * 100)}%"></i></div>`).join('')}</div>`;
     if (me && g.mole) {
       html += `<div class="az-env"><span class="az-env-ic">✉</span><div>Maulwurf bei <b style="color:${g.players[me.target].color}">${AZ_ROLE[me.target]}</b>: Nr. <b>${me.env || '?'}</b>${me.envUsed ? ' <em>(geöffnet)</em>' : ''}
         ${g.n === 4 && g.players[(g.me + 2) % 4] ? `<small>Partner ${esc(g.players[(g.me + 2) % 4].name)}: ${AZ_ROLE[g.players[(g.me + 2) % 4].target]} Nr. ${g.players[(g.me + 2) % 4].env || '?'}</small>` : ''}</div></div>`;
@@ -261,7 +334,7 @@ BG.agentenzoff = {
           const free = g.traps.filter(t => !t.pos), placed = g.traps.filter(t => t.pos);
           let pre = '';
           if (jailed.length) pre += `<div class="az-opt"><b>Knast</b><span>${jailed.length} Spion${jailed.length > 1 ? 'e' : ''} – tippe ihn an: Freikaufen 1 Taler</span></div>`;
-          if (!g.pre.trap) pre += `<div class="az-opt"><b>Falle stellen</b> <span>2 Taler</span>${g.canTrap ? `<div class="az-row">${free.map(t => `<button class="btn sm ${this.mode === 'trap:' + t.t ? 'primary' : 'ghost'}" data-trap="${t.t}">${AZ_TRAP[t.t]}</button>`).join('') || '<em>alle gestellt</em>'}</div>` : '<em>erst wenn eine Akte unterwegs ist</em>'}</div>`;
+          if (!g.pre.trap) pre += `<div class="az-opt"><b>Falle stellen</b> <span>2 Taler</span>${g.canTrap ? `<div class="az-row">${free.map(t => `<button class="btn sm ${this.mode === 'trap:' + t.t ? 'primary' : 'ghost'}" data-trap="${t.t}">${azTrapIc(t.t, 20)} ${AZ_TRAP[t.t]}</button>`).join('') || '<em>alle gestellt</em>'}</div>` : '<em>erst wenn eine Akte unterwegs ist</em>'}</div>`;
           if (placed.length && !g.pre.dice) pre += `<div class="az-opt"><b>Fallen-Würfel</b> <span>vorher zahlen</span><div class="az-row">${[1, 2, 3].map(n => `<button class="btn sm ghost" data-dice="${n}">${n}× (${[0, 1, 3, 5][n]} T)</button>`).join('')}</div></div>`;
           if (g.dice && g.dice.left) pre += `<div class="az-opt"><b>Würfeln</b><span>noch ${g.dice.left}×</span><div class="az-row"><button class="btn sm primary" data-roll="1">Würfeln</button><button class="btn sm ghost" data-stopdice="1">Aufhören</button></div></div>`;
           if (g.dice && g.dice.rolls.length) pre += `<div class="az-rolls">${g.dice.rolls.map(r => `<span>${AZ_TRAP[r.face]}${r.hit ? ' → ' + AZ_TRAP[r.hit] + ' weg' : ''}</span>`).join('')}</div>`;
@@ -290,9 +363,9 @@ BG.agentenzoff = {
     // Taler an den Partner schenken (nur zu viert)
     const pi = g.me >= 0 && g.n === 4 ? (g.me + 2) % 4 : -1;
     if (g.phase === 'play' && me && !me.out && pi >= 0 && g.players[pi] && !g.players[pi].out && me.money > 0) {
-      html += `<div class="az-box give"><h3>Taler an ${esc(g.players[pi].name)}</h3><div class="az-row">${[1, 2, 5].filter(n => n <= me.money).map(n => `<button class="btn sm ghost" data-give="${n}">${n} T schenken</button>`).join('')}</div></div>`;
+      html += `<div class="az-box give"><h3>Taler an ${esc(g.players[pi].name)}</h3><div class="az-row">${[1, 2, 5].filter(n => n <= me.money).map(n => `<button class="btn sm ghost" data-give="${n}">${azCoin(16)} ${n} schenken</button>`).join('')}</div></div>`;
     }
-    html += `<div class="az-box info"><span>Kiste: <b>${g.box}</b> Taler</span><span>Fallen: ${g.traps.map(t => `<i class="${t.pos ? 'on' : ''}">${AZ_TRAP[t.t]}</i>`).join(' ')}</span></div>`;
+    html += `<div class="az-box info"><span>${azCoin(16)} Kiste: <b>${g.box}</b> Taler</span><span>Fallen: ${g.traps.map(t => `<i class="${t.pos ? 'on' : ''}">${azTrapIc(t.t, 18)} ${AZ_TRAP[t.t]}</i>`).join(' ')}</span></div>`;
     const el = $('#azPanel');
     if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
   },
@@ -329,15 +402,15 @@ BG.agentenzoff = {
         const title = iAtt ? (z.gray ? 'Lady Grau greift an!' : 'Du greifst an!') : iDef ? `${att} greift dich an!` : `Zoff: ${att} gegen ${defName}`;
         const txt = iAtt ? 'Wähle geheim deinen Plan. Errät der Gegner ihn, verlierst du.' : iDef ? 'Errate den Plan des Angreifers – dann gewinnst du.' : 'Die beiden wählen ihre Pläne…';
         html = `<div class="az-zin"><h2>${title}</h2><p>${txt}</p>
-          ${(iAtt || iDef) && !done ? `<div class="az-plans">${['A', 'B', 'C'].map(c => `<button class="az-plan" data-plan="${c}"><b>${c}</b><span>${AZ_PLAN[c]}</span></button>`).join('')}</div>` : `<p class="az-wait">${done && (iAtt || iDef) ? 'Gewählt – warte auf den anderen…' : ''}</p>`}
+          ${(iAtt || iDef) && !done ? `<div class="az-plans">${['A', 'B', 'C'].map(c => `<button class="az-plan" data-plan="${c}">${azPlanArt(c, g.players[g.me].team)}<span>${AZ_PLAN[c]}</span></button>`).join('')}</div>` : `<p class="az-wait">${done && (iAtt || iDef) ? 'Gewählt – warte auf den anderen…' : ''}</p>`}
           <small>Angreifer gewinnt, wenn die Pläne verschieden sind (2:1).</small></div>`;
       }
     } else if (g.lastZoff && now() - g.lastZoff.t < 5000) {
       const L = g.lastZoff;
       const winName = L.attWins ? (L.gray ? 'Lady Grau' : AZ_ROLE[L.attP]) : AZ_ROLE[L.defP];
       html = `<div class="az-zin res"><h2>${winName} gewinnt den Zoff</h2>
-        <div class="az-plans show"><div class="az-plan ${L.attWins ? 'win' : ''}"><small>${L.gray ? 'Lady Grau' : AZ_ROLE[L.attP]}</small><b>${L.a}</b><span>${AZ_PLAN[L.a]}</span></div>
-        <div class="az-vs">gegen</div><div class="az-plan ${L.attWins ? '' : 'win'}"><small>${AZ_ROLE[L.defP]}</small><b>${L.d}</b><span>${AZ_PLAN[L.d]}</span></div></div>
+        <div class="az-plans show"><div class="az-plan ${L.attWins ? 'win' : ''}"><small>${L.gray ? 'Lady Grau' : AZ_ROLE[L.attP]}</small>${azPlanArt(L.a, L.gray ? 'g' : g.players[L.attP].team)}<span>${AZ_PLAN[L.a]}</span></div>
+        <div class="az-vs">gegen</div><div class="az-plan ${L.attWins ? '' : 'win'}"><small>${AZ_ROLE[L.defP]}</small>${azPlanArt(L.d, g.players[L.defP].team)}<span>${AZ_PLAN[L.d]}</span></div></div>
 </div>`;
     }
     // nur wer selbst wählen muss, bekommt das große Fenster; alles andere steht in der Seitenleiste

@@ -1213,7 +1213,7 @@ button.ow-tg::after { content: " ⇄"; opacity: .55; }
 .az { width: 100%; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; position: relative; }
 .az-boardbox { position: relative; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .az-board { width: 100%; height: 100%; max-height: 100%; display: block; }
-.az-bg { fill: #1d6f7a; stroke: #0d3b44; stroke-width: 6; }
+.az-bg { fill: #27b3bd; stroke: #10393f; stroke-width: 8; }
 .az-trk { stroke-width: 5; stroke-linecap: round; }
 .az-trk.blk { stroke: #14161b; }
 .az-trk.wht { stroke: #f4f6fa; }
@@ -1221,7 +1221,7 @@ button.ow-tg::after { content: " ⇄"; opacity: .55; }
 .az-chev { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .az-chev.blk { stroke: #14161b; }
 .az-chev.wht { stroke: #f4f6fa; }
-.az-field { fill: #ff8fb1; stroke: #3a1d2b; stroke-width: 4; }
+.az-field { fill: #f492c0; stroke: #3a1d2b; stroke-width: 3; }
 .az-cross { fill: #e5484d; stroke: #3a1d2b; stroke-width: 4; }
 .az-emb { stroke-width: 5; }
 .az-emb-t { font: 700 26px Fredoka, sans-serif; text-anchor: middle; fill: #fff; paint-order: stroke; stroke: #0d3b44; stroke-width: 6px; }
@@ -1247,8 +1247,7 @@ button.ow-tg::after { content: " ⇄"; opacity: .55; }
 .az-res:empty { display: none; }
 .az-res .az-zin { max-width: none; padding: 12px; border-width: 2px; animation: azPop .25s ease-out; }
 .az-res .az-zin h2 { font-size: 18px; }
-.az-res .az-plan { width: 64px; height: 84px; cursor: default; }
-.az-res .az-plan b { font-size: 26px; }
+.az-res .az-plan { width: 62px; cursor: default; }
 .az-res .az-zin p { margin: 2px 0 6px; }
 .az-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .az-team { position: relative; overflow: hidden; padding: 8px 10px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line-2); font-size: 13px; display: flex; flex-direction: column; }
@@ -1292,13 +1291,38 @@ button.ow-tg::after { content: " ⇄"; opacity: .55; }
 .az-zin p { margin: 4px 0 12px; color: #cfe0f0; }
 .az-zin small { color: var(--muted); display: block; margin-top: 10px; }
 .az-plans { display: flex; gap: 10px; justify-content: center; align-items: center; }
-.az-plan { width: 90px; height: 120px; border-radius: 14px; background: #fbf6ea; color: #1c2433; border: 3px solid transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: transform .15s; font-family: Fredoka, sans-serif; }
+.az-plan { width: 92px; padding: 0; border-radius: 12px; background: none; color: inherit; border: 3px solid transparent; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; transition: transform .15s; font-family: Fredoka, sans-serif; }
+.az-plan svg { display: block; width: 100%; height: auto; border-radius: 9px; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .35)); }
 button.az-plan:hover { transform: translateY(-5px); border-color: #ffd43b; }
-.az-plan b { font-size: 40px; line-height: 1; }
 .az-plan span { font-size: 13px; }
-.az-plan small { color: #5b6b7d; margin: 0 0 4px; }
+.az-plan small { color: var(--muted); }
 .az-plan.win { border-color: #4fd18b; box-shadow: 0 0 18px #4fd18b; }
 .az-vs { color: var(--muted); }
 .az-wait { color: var(--muted); }
 @keyframes azPop { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (max-width: 1150px) { .az { grid-template-columns: 1fr; grid-template-rows: minmax(320px, 1fr) auto; overflow-y: auto; } .az-side { overflow: visible; } }
+
+.az-coin-ic { display: inline-block; vertical-align: -3px; flex: none; }
+
+/* Agentenzoff – Spielplan im Comic-Look */
+.az-foot { stroke: none; }
+.az-foot.blk { fill: #14161b; }
+.az-foot.wht { fill: #fbfbf6; }
+.az-trk.dot { stroke: #14161b; stroke-width: 3; stroke-dasharray: 2 7; stroke-linecap: round; opacity: .7; }
+.az-roof { fill: #e8713c; stroke: #3a1d10; stroke-width: 4; }
+.az-roof-t { fill: none; stroke: #b84a1f; stroke-width: 44; stroke-dasharray: 3 11; opacity: .8; }
+.az-roof-s { fill: #e8713c; stroke: #3a1d10; stroke-width: 2.5; }
+.az-floor { fill: #a9b0b8; stroke: #2b3138; stroke-width: 4; }
+.az-wall { stroke: #2b3138; stroke-width: 4; }
+.az-lawn { fill: #8cc63f; stroke: #2b3138; stroke-width: 3; }
+.az-cell { fill: #e9eef2; stroke: #2b3138; stroke-width: 2.5; }
+.az-bars { stroke: #2b3138; stroke-width: 3; stroke-linecap: round; opacity: .55; }
+.az-sign { fill: #f3e2b8; stroke: #3a2a10; stroke-width: 2.5; }
+.az-sign-t { font: 800 15px Fredoka, sans-serif; text-anchor: middle; fill: #3a2a10; letter-spacing: 2px; }
+.az-sign-t.sm { font-size: 12px; letter-spacing: 1.5px; }
+.az-plate { fill: #f492c0; stroke: #3a1d2b; stroke-width: 3; }
+.az-island { fill: #8cc63f; stroke: #2e5a12; stroke-width: 4; }
+.az-palm { fill: #3f8f2a; stroke: #1f4a12; stroke-width: 2; }
+.az-trunk { fill: none; stroke: #6b4a22; stroke-width: 6; stroke-linecap: round; }
+.az-doodle { fill: none; stroke: #0d3b44; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: .45; }
+.az-doodle circle { fill: #0d3b44; }
