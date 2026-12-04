@@ -58,12 +58,15 @@ BG.feldzug = {
   turnBanner: true,
   mount(stage) {
     stage.innerHTML = `<div class="fz">
-      <div class="fz-mapbox"><svg class="fz-map" id="fzMap"></svg><div class="fz-flash" id="fzFlash"></div></div>
+      <div class="fz-mapbox"><svg class="fz-map" id="fzMap" preserveAspectRatio="xMidYMin meet"></svg><div class="fz-flash" id="fzFlash"></div><div class="fz-hud" id="fzHud"></div>
+        <div class="zoomctl fz-zoom"><button class="icon-btn" data-zoom="in" title="Hineinzoomen">${icon('ui-plus')}</button><button class="icon-btn" data-zoom="out" title="Herauszoomen">${icon('ui-minus')}</button><button class="icon-btn" data-zoom="fit" title="Ganze Karte">${icon('ui-fit')}</button></div></div>
       <div class="fz-side" id="fzSide"><div class="fz-panel" id="fzPanel"></div></div>
     </div>`;
     this.reset();
     $('#fzMap').addEventListener('click', e => this.clickMap(e));
+    this.bindZoom();
     $('#fzSide').addEventListener('click', e => this.clickPanel(e));
+    $('#fzHud').addEventListener('click', e => this.clickPanel(e));
   },
   reset() { this.built = null; this.sel = null; this.target = null; this.pick = []; this.amt = 1; this.fortN = 1; this.mvN = null; this.dice = 3; this.arm = null; this.own = null; this.prevArm = null; this.prevOwn = null; this.hold = null; this.bId = 0; },
   my(g) { return g && g.me >= 0 && g.me === g.cur && g.phase !== 'ended' && !g.players[g.me].out; },
@@ -76,7 +79,11 @@ BG.feldzug = {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     B.terr.forEach(t => t.cells.forEach(c => { const [x, y] = fzXY(c); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }));
     const pad = 18;
-    svg.setAttribute('viewBox', `${(x0 - pad).toFixed(0)} ${(y0 - pad).toFixed(0)} ${(x1 - x0 + 2 * pad).toFixed(0)} ${(y1 - y0 + 2 * pad).toFixed(0)}`);
+    // unten Platz für die Steuerleiste lassen, damit in der Gesamtansicht kein Land darunter liegt
+    const hudPad = (y1 - y0) * 0.6;
+    this.home = { x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad + hudPad };
+    this.vb = { ...this.home };
+    this.setVB();
     let halo = '', land = '', bordT = '', bordR = '', coast = '', sea = '', badges = '';
     B.terr.forEach(t => {
       const reg = B.regions[t.region];
@@ -112,6 +119,76 @@ BG.feldzug = {
       <g id="fzArrows"></g><g id="fzBadges">${badges}</g><g class="fz-labels">${labels}</g><g id="fzFx"></g></g>`;
     this.built = g.id;
     this.arm = null; this.own = null; this.prevArm = null; this.prevOwn = null; this.hold = null;
+  },
+  /* ---------- Zoomen & Verschieben ---------- */
+  setVB() { const v = this.vb, svg = $('#fzMap'); if (v && svg) svg.setAttribute('viewBox', `${v.x.toFixed(1)} ${v.y.toFixed(1)} ${v.w.toFixed(1)} ${v.h.toFixed(1)}`); },
+  // Mitte der Ansicht bleibt über der Karte
+  clampVB() {
+    const v = this.vb, H = this.home;
+    const cx = Math.min(H.x + H.w, Math.max(H.x, v.x + v.w / 2)), cy = Math.min(H.y + H.h, Math.max(H.y, v.y + v.h / 2));
+    v.x = cx - v.w / 2; v.y = cy - v.h / 2;
+  },
+  svgPoint(cx, cy) {
+    const m = $('#fzMap').getScreenCTM();
+    if (!m) return { x: 0, y: 0 };
+    const p = new DOMPoint(cx, cy).matrixTransform(m.inverse());
+    return { x: p.x, y: p.y };
+  },
+  zoomAt(cx, cy, k) {
+    if (!this.vb) return;
+    const v = this.vb, p = this.svgPoint(cx, cy);
+    const w = Math.max(this.home.w * 0.25, Math.min(this.home.w * 1.15, v.w * k)), s = w / v.w;
+    v.x = p.x - (p.x - v.x) * s; v.y = p.y - (p.y - v.y) * s; v.w = w; v.h *= s;
+    this.clampVB(); this.setVB();
+  },
+  bindZoom() {
+    const svg = $('#fzMap'), pts = new Map();
+    let drag = null, pinch = null;
+    svg.addEventListener('wheel', e => { e.preventDefault(); this.zoomAt(e.clientX, e.clientY, e.deltaY > 0 ? 1.12 : 1 / 1.12); }, { passive: false });
+    svg.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2) {
+        // zwei Finger: Zoomen
+        const [a, b] = [...pts.values()];
+        pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+        drag = null; this.dragged = true;
+      } else if (pts.size === 1 && this.vb) {
+        drag = { x: e.clientX, y: e.clientY, vx: this.vb.x, vy: this.vb.y, k: svg.getScreenCTM().a, moved: false };
+      }
+    });
+    svg.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pts.size >= 2) {
+        const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+        this.zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, pinch.d / d);
+        pinch.d = d;
+        return;
+      }
+      if (!drag) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) > 6) { drag.moved = true; this.dragged = true; svg.classList.add('panning'); try { svg.setPointerCapture(e.pointerId); } catch {} }
+      if (drag.moved) { this.vb.x = drag.vx - dx / drag.k; this.vb.y = drag.vy - dy / drag.k; this.clampVB(); this.setVB(); }
+    });
+    const end = e => {
+      pts.delete(e.pointerId);
+      if (pts.size < 2) pinch = null;
+      if (!pts.size) {
+        if (this.dragged) setTimeout(() => { this.dragged = false; }, 0);
+        drag = null; svg.classList.remove('panning');
+      }
+    };
+    svg.addEventListener('pointerup', end);
+    svg.addEventListener('pointercancel', end);
+    $('.fz-zoom').addEventListener('click', e => {
+      const b = e.target.closest('[data-zoom]'); if (!b || !this.vb) return;
+      SFX.play('click');
+      const r = svg.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      if (b.dataset.zoom === 'in') this.zoomAt(cx, cy, 1 / 1.3);
+      else if (b.dataset.zoom === 'out') this.zoomAt(cx, cy, 1.3);
+      else { this.vb = { ...this.home }; this.setVB(); }
+    });
   },
   /* ---------- Auswahl ---------- */
   ownConnected(g, from) {
@@ -201,54 +278,65 @@ BG.feldzug = {
     clearTimeout(this.arT);
     if (g.lastFight && now() - g.lastFight.ts < 2500) this.arT = setTimeout(() => { const gg = G(); if (gg && gg.id === g.id && $('#fzArrows')) this.arrows(gg); }, 2600 - (now() - g.lastFight.ts));
   },
-  /* ---------- Bedienfeld ---------- */
-  panel(g) {
+  /* ---------- Steuerleiste auf der Karte ---------- */
+  hud(g) {
+    const el = $('#fzHud'); if (!el) return;
     const my = this.my(g), st = this.step(g), T = g.board.terr, me = g.me >= 0 ? g.players[g.me] : null;
-    const tn = t => `<b>${esc(T[t].name)}</b> (${g.armies[t]})`;
-    const amtRow = max => `<div class="fz-row"><span>Pro Tipp:</span>${[[1, '1'], [3, '3'], ['all', 'Alle']].map(([v, l]) => `<button class="btn sm ${this.amt === v ? 'primary' : 'ghost'}" data-amt="${v}" ${v !== 'all' && v > max ? 'disabled' : ''}>${l}</button>`).join('')}</div>`;
+    const tn = t => `<b>${esc(T[t].name)}</b> <i class="fz-n">${g.armies[t]}</i>`;
+    const amt = max => `<div class="fz-hrow"><span class="fz-lbl">Pro Tipp</span>${[[1, '1'], [3, '3'], ['all', 'Alle']].map(([v, l]) => `<button class="btn sm ${this.amt === v ? 'primary' : 'ghost'}" data-amt="${v}" ${v !== 'all' && v > max ? 'disabled' : ''}>${l}</button>`).join('')}</div>`;
+    const steps = ['reinforce', 'attack', 'fortify'], cur = st === 'move' ? 'attack' : st;
+    const phase = st === 'setup' ? '' : `<div class="fz-phases">${[['reinforce', 'Verstärken'], ['attack', 'Angreifen'], ['fortify', 'Verlegen']].map(([k, l], i) => `<span class="${k === cur ? 'on' : steps.indexOf(k) < steps.indexOf(cur) ? 'done' : ''}"><b>${i + 1}</b>${l}</span>`).join('<i>›</i>')}</div>`;
     let h = '';
-    if (st === 'ended') {
-      const w = g.winner && g.players[g.winner.p];
-      h += `<div class="fz-box"><h3>Spielende</h3><p>${w ? `<b style="color:${w.color}">${esc(w.name)}</b> hat den Feldzug gewonnen.` : ''}</p></div>`;
-    } else if (!my) {
+    if (st === 'ended') h = '';
+    else if (!my) {
       const c = g.players[g.cur];
       const what = { setup: 'verteilt Truppen', reinforce: 'verstärkt', attack: 'greift an', move: 'rückt nach', fortify: 'verlegt Truppen' }[st] || 'ist dran';
-      h += `<div class="fz-box wait"><p><b style="color:${c.color}">${esc(c.name)}</b> ${what}…</p>${me && me.out ? '<p class="fz-out">Du bist ausgeschieden und schaust zu.</p>' : ''}</div>`;
+      h = `<div class="fz-hud-in wait"><span class="fz-dot" style="background:${c.color}"></span><span><b style="color:${c.color}">${esc(c.name)}</b> ${what}…</span>${me && me.out ? '<span class="fz-out">Du bist ausgeschieden</span>' : ''}</div>`;
     } else if (st === 'setup') {
-      h += `<div class="fz-box"><h3>Aufstellung</h3><p>Verteile deine Truppen auf deine Länder: noch <b class="fz-big">${me.left}</b></p>${amtRow(me.left)}</div>`;
+      h = `<div class="fz-hud-in"><div class="fz-htitle">Aufstellung <span>noch <b class="fz-big">${me.left}</b> Truppen</span></div><p class="fz-htip">Tippe deine leuchtenden Länder an.</p>${amt(me.left)}</div>`;
     } else if (st === 'reinforce') {
-      h += `<div class="fz-box"><h3>Verstärken</h3>${g.hand.length >= 5 ? '<p class="fz-warn">Du hast 5 Karten – tausche zuerst ein Set.</p>' : ''}
-        <p>Tippe deine Länder an: noch <b class="fz-big">${g.reserve}</b> Truppen</p>${amtRow(g.reserve)}</div>`;
+      h = `<div class="fz-hud-in">${phase}<div class="fz-htitle">Verstärken <span>noch <b class="fz-big">${g.reserve}</b> Truppen</span></div>
+        ${g.hand.length >= 5 ? `<p class="fz-warn">Du hast ${g.hand.length} Karten – erst ein Set tauschen.</p><div class="fz-hrow"><button class="btn sm primary" data-goto="cards">Zu den Karten</button></div>`
+          : `<p class="fz-htip">Tippe deine leuchtenden Länder an.${g.hand.length >= 3 ? ' Du kannst auch Karten tauschen (unten).' : ''}</p>${amt(g.reserve)}`}</div>`;
     } else if (st === 'attack') {
-      h += `<div class="fz-box"><h3>Angriff</h3>`;
-      if (this.sel == null) h += `<p>Tippe ein leuchtendes eigenes Land (mind. 2 Truppen), dann ein Nachbarland.</p>`;
-      else if (this.target == null) h += `<p>Von ${tn(this.sel)} – jetzt ein Ziel antippen.</p>`;
+      let body;
+      if (this.sel == null) body = `<p class="fz-htip">Tippe dein Land (mind. 2 Truppen), dann ein Nachbarland.</p>`;
+      else if (this.target == null) body = `<p class="fz-htip">Von ${tn(this.sel)} – jetzt ein Ziel antippen.</p>`;
       else {
         const maxD = Math.min(3, g.armies[this.sel] - 1);
         if (this.dice > maxD) this.dice = maxD;
-        h += `<p>${tn(this.sel)} → ${tn(this.target)}</p>
-          <div class="fz-row"><span>Würfel:</span>${[1, 2, 3].map(n => `<button class="btn sm ${this.dice === n ? 'primary' : 'ghost'}" data-dice="${n}" ${n > maxD ? 'disabled' : ''}>${n}</button>`).join('')}</div>
-          <div class="fz-row"><button class="btn primary" data-attack="1">Angreifen</button><button class="btn ghost" data-blitz="1" title="Würfelt so lange, bis erobert oder nur noch 1 Truppe übrig ist">Blitzangriff</button></div>`;
+        body = `<p class="fz-htip">${tn(this.sel)} → ${tn(this.target)}</p>
+          <div class="fz-hrow"><span class="fz-lbl">Würfel</span>${[1, 2, 3].map(n => `<button class="btn sm ${this.dice === n ? 'primary' : 'ghost'}" data-dice="${n}" ${n > maxD ? 'disabled' : ''}>${n}</button>`).join('')}
+          <button class="btn sm primary" data-attack="1">Angreifen</button><button class="btn sm ghost" data-blitz="1" title="Würfelt so lange, bis erobert oder nur noch 1 Truppe übrig ist">Blitz</button></div>`;
       }
-      h += `<div class="fz-row end"><button class="btn ghost" data-endattack="1">Angriff beenden</button></div></div>`;
+      h = `<div class="fz-hud-in">${phase}<div class="fz-htitle">Angreifen <button class="btn sm ghost" data-endattack="1">Angriff beenden</button></div>${body}</div>`;
     } else if (st === 'move') {
       const m = g.moveInfo;
       if (this.mvN == null || this.mvN < m.min || this.mvN > m.max) this.mvN = m.max;
-      h += `<div class="fz-box"><h3>Erobert!</h3><p>Wie viele Truppen rücken von ${tn(m.from)} nach <b>${esc(T[m.to].name)}</b>?</p>
-        <div class="fz-step"><button class="btn sm ghost" data-mvset="${m.min}">Min</button><button class="btn sm ghost" data-mv="-1">−</button><b>${this.mvN}</b><button class="btn sm ghost" data-mv="1">+</button><button class="btn sm ghost" data-mvset="${m.max}">Alle</button></div>
-        <div class="fz-row"><button class="btn primary" data-move="1">Nachrücken</button></div></div>`;
+      h = `<div class="fz-hud-in">${phase}<div class="fz-htitle">Erobert! <span>${esc(T[m.to].name)}</span></div><p class="fz-htip">Wie viele Truppen rücken von ${tn(m.from)} nach?</p>
+        <div class="fz-hrow"><button class="btn sm ghost" data-mvset="${m.min}">Min</button><button class="btn sm ghost" data-mv="-1" ${this.mvN <= m.min ? 'disabled' : ''}>−</button><b class="fz-num">${this.mvN}</b><button class="btn sm ghost" data-mv="1" ${this.mvN >= m.max ? 'disabled' : ''}>+</button><button class="btn sm ghost" data-mvset="${m.max}">Alle</button><button class="btn sm primary" data-move="1">Nachrücken</button></div></div>`;
     } else if (st === 'fortify') {
-      h += `<div class="fz-box"><h3>Truppen verlegen</h3>`;
-      if (this.sel == null) h += `<p>Einmal pro Zug darfst du Truppen zwischen verbundenen eigenen Ländern verlegen. Tippe das Startland an.</p>`;
-      else if (this.target == null) h += `<p>Von ${tn(this.sel)} – jetzt das Ziel antippen.</p>`;
+      let body;
+      if (this.sel == null) body = `<p class="fz-htip">Einmal Truppen zwischen verbundenen eigenen Ländern verlegen: Startland antippen. Oder Zug beenden.</p>`;
+      else if (this.target == null) body = `<p class="fz-htip">Von ${tn(this.sel)} – jetzt das Ziel antippen.</p>`;
       else {
         const max = g.armies[this.sel] - 1;
         this.fortN = Math.min(Math.max(1, this.fortN), max);
-        h += `<p>${tn(this.sel)} → ${tn(this.target)}</p>
-          <div class="fz-step"><button class="btn sm ghost" data-fn="-1">−</button><b>${this.fortN}</b><button class="btn sm ghost" data-fn="1">+</button><button class="btn sm ghost" data-fset="${max}">Alle</button></div>
-          <div class="fz-row"><button class="btn primary" data-fort="1">Verlegen &amp; Zug beenden</button></div>`;
+        body = `<p class="fz-htip">${tn(this.sel)} → ${tn(this.target)}</p>
+          <div class="fz-hrow"><button class="btn sm ghost" data-fn="-1" ${this.fortN <= 1 ? 'disabled' : ''}>−</button><b class="fz-num">${this.fortN}</b><button class="btn sm ghost" data-fn="1" ${this.fortN >= max ? 'disabled' : ''}>+</button><button class="btn sm ghost" data-fset="${max}">Alle</button><button class="btn sm primary" data-fort="1">Verlegen</button></div>`;
       }
-      h += `<div class="fz-row end"><button class="btn ghost" data-endturn="1">Zug beenden</button></div></div>`;
+      h = `<div class="fz-hud-in">${phase}<div class="fz-htitle">Verlegen <button class="btn sm ghost" data-endturn="1">Zug beenden</button></div>${body}</div>`;
+    }
+    if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; }
+  },
+  /* ---------- Bedienfeld ---------- */
+  panel(g) {
+    const my = this.my(g), st = this.step(g), T = g.board.terr, me = g.me >= 0 ? g.players[g.me] : null;
+    let h = '';
+    this.hud(g);
+    if (st === 'ended') {
+      const w = g.winner && g.players[g.winner.p];
+      h += `<div class="fz-box"><h3>Spielende</h3><p>${w ? `<b style="color:${w.color}">${esc(w.name)}</b> hat den Feldzug gewonnen.` : ''}</p></div>`;
     }
     // Letzter Kampf
     const f = g.lastFight;
@@ -277,6 +365,7 @@ BG.feldzug = {
   },
   /* ---------- Bedienung ---------- */
   clickMap(e) {
+    if (this.dragged) return;
     const g = G(); if (!this.my(g)) return;
     const el = e.target.closest('[data-t]');
     const st = this.step(g);
@@ -315,6 +404,7 @@ BG.feldzug = {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const d = b.dataset;
     SFX.play('click');
+    if (d.goto === 'cards') { const c = document.querySelector('.fz-box.cards'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (d.amt) { this.amt = d.amt === 'all' ? 'all' : +d.amt; return this.update(g); }
     if (d.dice) { this.dice = +d.dice; return this.update(g); }
     if (d.attack && this.sel != null && this.target != null) return doAct('attack', { from: this.sel, to: this.target, dice: this.dice });
@@ -448,8 +538,8 @@ BG.feldzug = {
       const fl = $('#fzFlash'); if (!fl || !alive()) return;
       fl.innerHTML = `<div class="fz-fl-dice"><div>${f.a.map(n => fzDie(n, 'att')).join('')}</div><span>gegen</span><div>${f.d.map(n => fzDie(n, 'def')).join('')}</div></div>`;
       // Würfel auf die Seite, die von der Schlacht weg liegt
-      const vb = $('#fzMap').viewBox.baseVal, side = vb && vb.height && (mid[1] - vb.y) / vb.height < 0.5 ? 'bottom' : 'top';
-      fl.className = 'fz-flash ' + side; void fl.offsetWidth; fl.className = 'fz-flash show ' + side;
+      const vb = $('#fzMap').viewBox.baseVal, side = vb && vb.width && (mid[0] - vb.x) / vb.width < 0.5 ? 'al-right' : 'al-left';
+      fl.className = 'fz-flash top ' + side; void fl.offsetWidth; fl.className = 'fz-flash show top ' + side;
       SFX.play('dice');
     };
     const result = () => {
