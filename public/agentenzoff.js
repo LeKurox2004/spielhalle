@@ -341,7 +341,7 @@ BG.agentenzoff = {
       const to = nodeEl && nodeEl.dataset.node || (spyEl && this.nodeOfSpy(g, +spyEl.dataset.spy));
       if (to && g.moves.some(m => m.s === this.sel && m.to === to) && !(spyEl && +spyEl.dataset.spy === this.sel)) { SFX.play('drop'); doAct('move', { s: this.sel, to }); this.sel = null; return; }
     }
-    if ((this.mode || '').startsWith('trap:') && nodeEl) { SFX.play('click'); doAct('trap', { t: this.mode.slice(5), at: nodeEl.dataset.node }); this.mode = null; this.update(g); return; }
+    if ((this.mode || '').startsWith('trap:') && nodeEl) { SFX.play('click'); doAct('trap', { trap: this.mode.slice(5), at: nodeEl.dataset.node }); this.mode = null; this.update(g); return; }
     if (spyEl) {
       const s = g.spies[+spyEl.dataset.spy];
       if (this.mode === 'expose' && s.owner === g.players[g.me].target) {
@@ -429,7 +429,7 @@ BG.agentenzoff = {
     if (d.roll) return doAct('roll');
     if (d.stopdice) return doAct('stopDice');
     if (d.expose) { this.mode = this.mode === 'expose' ? null : 'expose'; this.sel = null; return this.update(g); }
-    if (d.gtrap) return doAct('grauTrap', { t: d.gtrap });
+    if (d.gtrap) return doAct('grauTrap', { trap: d.gtrap });
     if (d.gdone) return doAct('grauDone');
   },
   /* ---------- Zoff ---------- */

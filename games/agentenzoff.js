@@ -98,7 +98,9 @@ class Game extends BaseGame {
     });
     this.akten = this.players.map((p, i) => ({ id: i, team: p.team, home: p.emb, pos: p.emb, carrier: null }));
     this.traps = TRAPS.map(t => ({ t, pos: null }));
-    this.decks = [shuffle([...DECK_IDS]), shuffle([...DECK_IDS])];
+    // Spähen gibt es nur mit Maulwurf-Regel (ohne Umschläge gibt es nichts zu erspähen)
+    const ids = settings.mole === 'on' ? DECK_IDS : DECK_IDS.filter(id => kindOf(id) !== 'spaeh');
+    this.decks = [shuffle([...ids]), shuffle([...ids])];
     this.known = [new Set(), new Set()];     // Spion-IDs, deren Nummer das Team kennt
     this.revealed = new Set();               // öffentlich bekannt
     this.cur = 0;                            // Schwarz fängt immer an
@@ -247,7 +249,7 @@ class Game extends BaseGame {
     return null;
   }
   // vor dem Zug: Falle stellen
-  a_trap(p, { t, at }) {
+  a_trap(p, { trap: t, at }) {
     if (!this.myStep(p, 'pre')) return 'Nur vor deinem Zug';
     if (this.pre.trap) return 'Nur eine Falle pro Zug';
     if (!this.anyAkteOut()) return 'Fallen gibt es erst, wenn eine Akte unterwegs ist';
@@ -507,7 +509,7 @@ class Game extends BaseGame {
   grauTargets(p) {
     return this.spies.filter(s => this.isEnemy(s.owner, p) && this.B.nodes[s.pos] && this.B.nodes[s.pos].kind !== 'emb').map(s => s.id);
   }
-  a_grauTrap(p, { t }) {
+  a_grauTrap(p, { trap: t }) {
     if (!this.myStep(p, 'grau') || this.grau.trapDone) return 'Nicht jetzt';
     const tr = this.traps.find(x => x.t === t && x.pos);
     if (!tr) return 'Diese Falle steht nicht';
@@ -736,7 +738,7 @@ function botAct(g, p, level) {
       // Falle vor eigenem Akten-Träger wegräumen
       const carrier = g.spies.find(s => s.owner === p && s.carry != null && g.B.nodes[s.pos]);
       const tr = g.traps.find(t => t.pos);
-      if (tr && (carrier || level === 'expert')) return { a: 'grauTrap', t: tr.t };
+      if (tr && (carrier || level === 'expert')) return { a: 'grauTrap', trap: tr.t };
     }
     if (targets.length) {
       const sc = s => (g.spies[s].carry != null ? 50 : 0) - dist(g, g.team(g.spies[s].owner), g.spies[s].pos, g.players.filter(q => q.team === T).map(q => q.emb)) + Math.random();
@@ -784,7 +786,7 @@ function botAct(g, p, level) {
           if (dist(g, ft, nx, home) + d1 !== dist(g, ft, foeCarrier.pos, home)) continue;
           if (d1 < bd) { bd = d1; best0 = nx; }
         }
-        if (best0) return { a: 'trap', t: free.t, at: best0 };
+        if (best0) return { a: 'trap', trap: free.t, at: best0 };
       }
     }
     // 4) Falle blockiert eigenen Akten-Träger -> würfeln
@@ -817,7 +819,7 @@ function botAct(g, p, level) {
   };
   let cardV;
   // der Experte merkt sich die Reihenfolge des Stapels und weiß, welche Karte oben liegt
-  const kinds = DECK.map(cardVal), avg = kinds.reduce((a, b) => a + b, 0) / kinds.length;
+  const kinds = deck.map(id => cardVal(kindOf(id))), avg = kinds.reduce((a, b) => a + b, 0) / kinds.length;
   cardV = avg;
   if (level === 'expert') {
     // der Experte kennt die oberste Karte: gute nimmt er sicher mit, Pech mit eigener Akte vermeidet er

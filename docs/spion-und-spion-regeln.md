@@ -9,6 +9,7 @@ Seite 13 (Verräter) fehlt im Original. Die Verräter-Regel ist darum **⚠ nach
 - **Karten:** Keine Auswahl aus 3 Karten. Du ziehst immer die **oberste** Karte deines Teamstapels, danach kommt sie wieder **unter den Stapel**.
 - **Kein Verräter-Umschlag:** Die Auswahl am Anfang gibt es bei uns nicht. In der Spielhalle lässt sich der Umschlag in den Einstellungen („Maulwurf-Umschlag“) wieder einschalten.
 - **Zillionen im Team:** Partner dürfen sich jederzeit Zillionen schenken oder tauschen.
+- **Kein Spähen:** Die Karte „Spähen“ gibt es bei uns nicht. Ohne Umschläge gäbe es nichts zu erspähen. Jeder Teamstapel hat 10 Karten. Mit eingeschaltetem „Maulwurf-Umschlag“ ist sie wieder dabei.
 
 In der Spielhalle heißt das Spiel **Agentenzoff**. Die Begriffe sind dort umbenannt:
 
