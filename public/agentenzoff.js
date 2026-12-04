@@ -90,6 +90,19 @@ function azAkteSvg(team, x = 0, y = 0, s = 1) {
   const c = team === 0 ? '#26272c' : '#f3f4f7', st = team === 0 ? '#f5b942' : '#b07a10';
   return `<g transform="translate(${x} ${y}) scale(${s * .42})" class="az-akte"><path d="${AZ_BAZONG}" fill="${c}" stroke="${st}" stroke-width="5" stroke-linejoin="round"/><path d="M8 -9 q8 -3 14 4" fill="none" stroke="${st}" stroke-width="3.5" stroke-linecap="round" opacity=".8"/></g>`;
 }
+// Lady Grau: breiter Hut, Brille, graues kariertes Kleid
+function azLadySvg(sc = 1) {
+  const I = '#1c2433';
+  return `<g transform="scale(${sc})" stroke="${I}" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M0 -6 L-15 20 H15 Z" fill="#b9b9b9" stroke-width="2.6"/>
+    <path d="M-11 12 H11 M-7 4 H7 M-13 17 L5 -1 M-7 20 L9 4 M1 20 L12 9" stroke-width="1" opacity=".55"/>
+    <circle cy="-10" r="6" fill="#fbf6ea" stroke-width="2.4"/>
+    <path d="M-4 -11 h3 M1 -11 h3" stroke-width="1.8"/>
+    <ellipse cy="-15" rx="15" ry="3.6" fill="#b9b9b9" stroke-width="2.4"/>
+    <path d="M-6 -15 Q0 -26 6 -15" fill="#b9b9b9" stroke-width="2.4"/>
+    <path d="M9 4 L19 -6" stroke-width="2"/>
+  </g>`;
+}
 // Spion im Profil (Hut, lange Nase, Mantel) – F = Füllung, I = Tinte
 function azInkSpy(x, y, s, F, I, flip) {
   return `<g transform="translate(${x} ${y}) scale(${flip ? -s : s} ${s})" stroke="${I}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
@@ -281,6 +294,18 @@ BG.agentenzoff = {
       seen.add(String(s.id));
     }
     pieces.querySelectorAll('[data-spy]').forEach(el => { if (!seen.has(el.dataset.spy)) el.remove(); });
+    // Lady Grau: sitzt im Knast-Hof, beim Angriff steht sie neben ihrem Ziel
+    {
+      let lady = pieces.querySelector('[data-lady]');
+      if (!lady) { lady = document.createElementNS(SVGNS, 'g'); lady.setAttribute('data-lady', '1'); lady.setAttribute('class', 'az-spy az-lady'); lady.innerHTML = azLadySvg(1.6); pieces.appendChild(lady); }
+      const B = g.board, cx = B.w / 2, cy = B.h / 2;
+      let lx = g.n === 4 ? cx : cx + 92, ly = g.n === 4 ? cy + 222 : cy + 34;
+      const z = g.zoff && g.zoff.gray ? g.zoff : null;
+      const atk = z && N[z.at];
+      if (atk) { lx = atk.x - 34; ly = atk.y - 6; }
+      lady.style.transform = `translate(${lx}px, ${ly}px)`;
+      lady.classList.toggle('busy', !!atk);
+    }
     // Fallen & liegende Akten & Akten in Botschaften
     let items = '';
     g.traps.forEach(t => { if (t.pos && N[t.pos]) items += `<g transform="translate(${N[t.pos].x} ${N[t.pos].y})">${azTrapSvg(t.t)}</g>`; });
