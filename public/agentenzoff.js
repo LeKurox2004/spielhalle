@@ -35,6 +35,7 @@ function azPlanArt(c, look) {
 }
 const azStroke = role => role === 1 ? '#2a2d35' : role === 3 ? '#0d3b66' : '#fff';
 const AZ_FILL = ['#1d1f25', '#f4f6fa', '#d63a5a', '#4aa8ff']; // Figuren/Botschaften (Spielerfarbe ist für Schrift)
+const AZ_PLATE = ['#4a4e58', '#cfd5de', '#f07a92', '#8cc8ff']; // Platte unter der Botschaft (Teamfarbe, etwas heller/dunkler)
 
 // kleine Grafiken
 function azSpySvg(color, stroke, x = 0, y = 0, s = 1) {
@@ -161,11 +162,12 @@ BG.agentenzoff = {
     // Knast in der Mitte
     const cx = B.w / 2, cy = B.h / 2;
     let jail = '';
-    const cell = (x, y) => `<g transform="translate(${x} ${y})"><circle r="19" class="az-cell"/><path d="M-8 -15 V15 M0 -18 V18 M8 -15 V15" class="az-bars"/></g>`;
+    // Zellen in der Farbe des Spielers, dem sie gehören
+    const cell = (x, y, o) => `<g transform="translate(${x} ${y})"><circle r="19" class="az-cell" style="fill:${AZ_FILL[o]}"/><path d="M-8 -15 V15 M0 -18 V18 M8 -15 V15" class="az-bars" style="stroke:${azStroke(o)}"/></g>`;
     const coin = (x, y, r) => `<g transform="translate(${x} ${y}) scale(${r / 50})">${azCoinSvg('map')}</g>`;
     if (g.n === 4) {
       let cells = '';
-      for (let o = 0; o < 4; o++) for (let k = 0; k < 3; k++) { const [x, y] = this.jailSpot(g, o, k); cells += cell(x, y); }
+      for (let o = 0; o < 4; o++) for (let k = 0; k < 3; k++) { const [x, y] = this.jailSpot(g, o, k); cells += cell(x, y, o); }
       jail = `<circle cx="${cx}" cy="${cy}" r="168" class="az-roof"/><circle cx="${cx}" cy="${cy}" r="168" class="az-roof-t"/>
         <circle cx="${cx}" cy="${cy}" r="142" class="az-floor"/>
         ${[0, 90, 180, 270].map(a => `<line x1="${cx}" y1="${cy}" x2="${cx + Math.cos(a * Math.PI / 180) * 142}" y2="${cy + Math.sin(a * Math.PI / 180) * 142}" class="az-wall"/>`).join('')}
@@ -173,7 +175,7 @@ BG.agentenzoff = {
         <g transform="translate(${cx} ${cy - 112})"><rect x="-42" y="-13" width="84" height="24" rx="4" class="az-sign"/><text y="5" class="az-sign-t">KNAST</text></g>`;
     } else {
       let cells = '';
-      for (let o = 0; o < 2; o++) for (let k = 0; k < 3; k++) { const [x, y] = this.jailSpot(g, o, k); cells += cell(x, y); }
+      for (let o = 0; o < 2; o++) for (let k = 0; k < 3; k++) { const [x, y] = this.jailSpot(g, o, k); cells += cell(x, y, o); }
       const palm = (x, y, f) => `<g transform="translate(${x} ${y}) scale(${f} 1)" class="az-palm"><path d="M0 0 Q6 -30 2 -58" class="az-trunk"/><path d="M2 -58 Q-24 -66 -40 -48 Q-20 -58 2 -58 Q-6 -84 -30 -92 Q-6 -78 2 -58 Q18 -86 44 -84 Q20 -74 2 -58 Q30 -62 44 -40 Q24 -56 2 -58Z"/></g>`;
       jail = `<rect x="${cx - 185}" y="${cy - 132}" width="355" height="204" rx="60" class="az-island"/>
         ${palm(cx + 140, cy + 60, -.55)}${palm(cx - 160, cy + 62, .5)}
@@ -187,7 +189,7 @@ BG.agentenzoff = {
       if (n.kind === 'emb') {
         const col = AZ_FILL[n.role];
         const st = azStroke(n.role);
-        nodes += `<g class="az-node emb" data-node="${n.id}" transform="translate(${n.x} ${n.y})"><rect x="-90" y="-50" width="180" height="112" rx="14" class="az-plate"/>
+        nodes += `<g class="az-node emb" data-node="${n.id}" transform="translate(${n.x} ${n.y})"><rect x="-90" y="-50" width="180" height="112" rx="14" class="az-plate" style="fill:${AZ_PLATE[n.role]}"/>
           <rect x="-74" y="-44" width="148" height="96" rx="10" fill="${col}" class="az-emb" stroke="${st}"/>
           ${[-52, -26, 26, 52].map(x => `<rect x="${x - 5}" y="-34" width="10" height="78" rx="3" fill="none" stroke="${st}" stroke-width="2.5" opacity=".55"/>`).join('')}
           <path d="M-86 -40 L0 -96 L86 -40 Z" fill="${col}" stroke="${st}" stroke-width="5" stroke-linejoin="round"/>

@@ -1316,7 +1316,7 @@ button.az-plan:hover { transform: translateY(-5px); border-color: #ffd43b; }
 .az-wall { stroke: #2b3138; stroke-width: 4; }
 .az-lawn { fill: #8cc63f; stroke: #2b3138; stroke-width: 3; }
 .az-cell { fill: #e9eef2; stroke: #2b3138; stroke-width: 2.5; }
-.az-bars { stroke: #2b3138; stroke-width: 3; stroke-linecap: round; opacity: .55; }
+.az-bars { stroke: #2b3138; stroke-width: 3; stroke-linecap: round; opacity: .8; }
 .az-sign { fill: #f3e2b8; stroke: #3a2a10; stroke-width: 2.5; }
 .az-sign-t { font: 800 15px Fredoka, sans-serif; text-anchor: middle; fill: #3a2a10; letter-spacing: 2px; }
 .az-sign-t.sm { font-size: 12px; letter-spacing: 1.5px; }
