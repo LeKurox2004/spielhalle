@@ -441,7 +441,7 @@ MOUNT.lobby = () => {
     </section>
     <section class="card room-settings">
       ${g.id !== 'inselreich' ? `<div class="gen-head">${gameArt(g)}<div><h2>${esc(g.name)}</h2><span>${esc(g.tag || '')}</span></div></div>
-      <div class="set-grid gen">${(g.settings || []).map((it, si) => `<div class="set-block wide"><h3>${esc(it.label)}</h3>
+      <div class="set-grid gen">${(g.settings || []).map((it, si) => it.type === 'range' ? rangeBlock(it, si) : `<div class="set-block wide"><h3>${esc(it.label)}</h3>
         <div class="seg" data-si="${si}">${it.options.map((o, oi) => `<button data-si="${si}" data-oi="${oi}">${esc(o[1])}</button>`).join('')}</div></div>`).join('')}</div>` : `
       <div class="set-block"><h3>Karte</h3><div class="map-grid" id="mapGrid">${g.maps.map(m => `
         <button class="map-card" data-map="${m.id}">${m.id === 'auto' ? `<div class="auto-ico">${mapPreviewSVG(m.preview)}<span>A</span></div>` : mapPreviewSVG(m.preview)}
@@ -480,9 +480,25 @@ MOUNT.lobby = () => {
     $('#timeSeg').onclick = e => { const b = e.target.closest('[data-time]'); if (b && S.room.isHost) set({ turnTime: +b.dataset.time }); };
   } else {
     $('.set-grid.gen').onclick = e => {
-      const b = e.target.closest('[data-oi]'); if (!b || !S.room.isHost) return;
+      const b = e.target.closest('[data-oi],[data-pi]'); if (!b || !S.room.isHost) return;
       const it = g.settings[+b.dataset.si];
+      if (b.dataset.pi != null) return set({ [it.key]: it.presets[+b.dataset.pi][1].slice() });
       set({ [it.key]: it.options[+b.dataset.oi][0] });
+    };
+    // Zeitraum-Leiste: beim Ziehen nur anzeigen, beim Loslassen an den Server schicken
+    $('.set-grid.gen').oninput = e => {
+      const inp = e.target.closest('.rng input'); if (!inp) return;
+      const w = inp.closest('.rng'), it = g.settings[+w.dataset.si], [ia, ib] = w.querySelectorAll('input');
+      w.dataset.busy = '1';
+      let a = +ia.value, b = +ib.value;
+      if (a > b) { if (inp === ia) b = a; else a = b; ia.value = a; ib.value = b; }
+      rangePaint(w, it, a, b, S.room.settings.austro);
+    };
+    $('.set-grid.gen').onchange = e => {
+      const inp = e.target.closest('.rng input'); if (!inp || !S.room.isHost) return;
+      const w = inp.closest('.rng'), it = g.settings[+w.dataset.si], [ia, ib] = w.querySelectorAll('input');
+      delete w.dataset.busy;
+      set({ [it.key]: [+ia.value, +ib.value] });
     };
   }
   $('#startBtn').onclick = () => { SFX.play('click'); send({ t: 'start' }); };
@@ -524,6 +540,23 @@ function memberChip(m) {
   return `<div class="member ${m.online ? '' : 'off'} ${m.me ? 'me' : ''}">
     <span class="avatar" style="background:${avatarColor(m.name)}">${esc((m.name || '?')[0].toUpperCase())}</span>
     <span class="m-name">${esc(m.name)}</span>${m.host ? `<span class="host" title="Host">${icon('ui-crown')}</span>` : ''}${m.me ? '<span class="you">du</span>' : ''}</div>`;
+}
+// Einstellung als Leiste mit zwei Schiebern (z. B. Zeitraum von–bis)
+function rangeBlock(it, si) {
+  const inp = k => `<input type="range" min="${it.min}" max="${it.max}" step="1" aria-label="${k ? 'bis' : 'von'}">`;
+  return `<div class="set-block wide"><h3>${esc(it.label)}</h3>
+    <div class="rng-box"><div class="rng-val"><b class="rng-a-v"></b><span>–</span><b class="rng-b-v"></b><em class="rng-n"></em></div>
+    <div class="rng" data-si="${si}"><div class="rng-track"><i class="rng-fill"></i></div>${inp(0)}${inp(1)}</div>
+    <div class="rng-scale">${[it.min, ...Array.from({ length: 20 }, (_, k) => Math.ceil(it.min / 10) * 10 + k * 10).filter(y => y - it.min >= 8 && it.max - y >= 8), it.max].map(y => `<span style="--p:${(y - it.min) / (it.max - it.min)}">${y === it.min || y === it.max ? y : "'" + String(y).slice(2)}</span>`).join('')}</div></div>
+    ${it.presets ? `<div class="seg sm rng-pre">${it.presets.map((p, pi) => `<button data-si="${si}" data-pi="${pi}">${esc(p[0])}</button>`).join('')}</div>` : ''}</div>`;
+}
+function rangePaint(w, it, a, b, austro) {
+  const box = w.closest('.rng-box'), span = it.max - it.min || 1, pa = (a - it.min) / span, pb = (b - it.min) / span;
+  const f = w.querySelector('.rng-fill');
+  f.style.left = pa * 100 + '%'; f.style.width = (pb - pa) * 100 + '%';
+  box.querySelector('.rng-a-v').textContent = a; box.querySelector('.rng-b-v').textContent = b;
+  const h = it.hist && (austro === 'at' ? it.hist.at : it.hist.alle);
+  if (h) { let n = 0; for (let y = a; y <= b; y++) n += h[y] || 0; const el = box.querySelector('.rng-n'); el.textContent = n === 1 ? '1 Song' : n + ' Songs'; el.classList.toggle('none', !n); }
 }
 UPDATE.lobby = () => {
   const r = S.room, s = r.settings, host = r.isHost;
@@ -569,6 +602,17 @@ UPDATE.lobby = () => {
     document.querySelectorAll('.set-grid.gen [data-oi]').forEach(b => {
       const it = gm.settings[+b.dataset.si];
       b.classList.toggle('on', it.options[+b.dataset.oi][0] === s[it.key]); b.disabled = !host;
+    });
+    document.querySelectorAll('.set-grid.gen .rng').forEach(w => {
+      const it = gm.settings[+w.dataset.si], v = Array.isArray(s[it.key]) ? s[it.key] : [it.min, it.max];
+      const [ia, ib] = w.querySelectorAll('input');
+      if (!w.dataset.busy || !host) { ia.value = v[0]; ib.value = v[1]; }
+      ia.disabled = ib.disabled = !host;
+      rangePaint(w, it, +ia.value, +ib.value, s.austro);
+    });
+    document.querySelectorAll('.set-grid.gen [data-pi]').forEach(b => {
+      const it = gm.settings[+b.dataset.si], p = it.presets[+b.dataset.pi][1], v = s[it.key] || [];
+      b.classList.toggle('on', p[0] === v[0] && p[1] === v[1]); b.disabled = !host;
     });
   }
   const present = r.members.filter(m => m.online).length;

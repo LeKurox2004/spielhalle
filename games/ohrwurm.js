@@ -13,13 +13,21 @@ const rand = n => Math.floor(Math.random() * n);
 
 const SETTINGS = [
   { key: 'mode', label: 'Spielmodus', type: 'seg', options: [['music', 'Song hören'], ['lyrics', 'Lyrics raten']] },
-  { key: 'era', label: 'Zeitraum', type: 'seg', options: [['alle', 'Alles'], ['ab80', 'ab 1980'], ['ab2000', 'ab 2000'], ['60er', '50er/60er'], ['70er', '70er'],
-    ['80er', '80er'], ['90er', '90er'], ['2000er', '2000er'], ['2010er', '2010er'], ['neu', 'ab 2020']] },
+  // Zeitraum als Leiste (von–bis), die alten Knöpfe sind Schnellwahl
+  { key: 'years', label: 'Zeitraum', type: 'range', min: MIN_Y, max: MAX_Y,
+    presets: [['Alles', ERAS.alle], ['ab 1980', ERAS.ab80], ['ab 2000', ERAS.ab2000], ['50er/60er', ERAS['60er']], ['70er', ERAS['70er']],
+      ['80er', ERAS['80er']], ['90er', ERAS['90er']], ['2000er', ERAS['2000er']], ['2010er', ERAS['2010er']], ['ab 2020', ERAS.neu]],
+    // Songs pro Jahr (alle / nur Austro), damit die Lobby die Anzahl anzeigen kann
+    hist: { alle: {}, at: {} } },
   { key: 'austro', label: 'Songs', type: 'seg', options: [['alle', 'Alle Hits'], ['at', 'Nur Austro-Hits']] },
   { key: 'target', label: 'Punkte zum Sieg', type: 'seg', options: [[10, '10'], [15, '15'], [20, '20'], [30, '30'], [50, '50']] },
   { key: 'audio', label: 'Musik läuft auf', type: 'seg', options: [['host', 'Handy vom Host'], ['all', 'Allen Handys']] },
   { key: 'guessTime', label: 'Zeit zum Raten', type: 'seg', options: [[0, '∞'], [30, '30s'], [45, '45s'], [60, '1 min'], [90, '1:30']] },
 ];
+
+for (const s of LIB) { const h = SETTINGS.find(x => x.key === 'years').hist; h.alle[s.y] = (h.alle[s.y] || 0) + 1; if (s.at) h.at[s.y] = (h.at[s.y] || 0) + 1; }
+// Zeitraum aus den Einstellungen (alte Räume haben noch „era“)
+const yearsOf = st => Array.isArray(st.years) ? st.years : (ERAS[st.era] || [1980, MAX_Y]);
 
 /* ---------- Antwort-Prüfung, Song- & Lyrics-Suche (aus dem alten Ohrwurm) ---------- */
 function norm(s, keepParens) {
@@ -211,7 +219,7 @@ class Game {
   }
   get T() { return (this.settings.guessTime | 0) * 1000; }
   pool() {
-    const [f, t] = ERAS[this.settings.era] || ERAS.alle;
+    const [f, t] = yearsOf(this.settings);
     return LIB.filter(s => s.y >= f && s.y <= t && (this.settings.austro !== 'at' || s.at));
   }
   isHost(p) {
@@ -329,7 +337,7 @@ class Game {
     return {
       id: this.id, me: i, cur: -1, phase: this.phase, winner: this.winner, round: this.round, endMsg: this.endMsg,
       deadline: this.deadline, T: this.T, log: [], host: i >= 0 && this.isHost(i),
-      settings: { mode: this.settings.mode, target: this.settings.target, audio: this.settings.audio, era: ERAS[this.settings.era] || ERAS.alle },
+      settings: { mode: this.settings.mode, target: this.settings.target, audio: this.settings.audio, era: yearsOf(this.settings) },
       players: this.players.map((p, k) => ({ name: p.name, color: p.color, online: online(p.pid), score: p.score, guessed: !!this.guesses[p.key], host: k === this.hostIdx })),
       song: s ? (show ? { t: s.t, a: s.a, y: s.y, art: s.art, url: s.url, mode: s.mode, lyr: s.lyr, choices: s.choices, ci: s.ci }
         : { url: s.mode === 'lyrics' ? '' : s.url, mode: s.mode, lyr: s.lyr, choices: s.choices }) : null,
@@ -343,14 +351,23 @@ class Game {
 
 const sanitize = (cur, input) => {
   const s = { ...cur };
-  for (const it of SETTINGS) { const v = input[it.key]; if (it.options.some(o => o[0] === v)) s[it.key] = v; }
+  for (const it of SETTINGS) {
+    const v = input[it.key];
+    if (it.type === 'range') {
+      if (Array.isArray(v) && v.length === 2 && v.every(Number.isInteger)) {
+        const a = Math.max(it.min, Math.min(it.max, Math.min(v[0], v[1]))), b = Math.max(it.min, Math.min(it.max, Math.max(v[0], v[1])));
+        s[it.key] = [a, b];
+      }
+    } else if (it.options.some(o => o[0] === v)) s[it.key] = v;
+  }
+  delete s.era;
   return s;
 };
 
 module.exports = {
   id: 'ohrwurm', name: 'Ohrwurm', aliases: ["Hitster","Songs raten","Song raten","Musik raten","Lieder raten","Musikquiz"], tag: 'Hits & Lyrics raten', minPlayers: 1, maxPlayers: 99, cats: ['rate', 'gruppe', 'solo'],
   Game, SETTINGS,
-  defaultSettings: () => ({ mode: 'music', era: 'ab80', austro: 'alle', target: 15, audio: 'host', guessTime: 0 }),
+  defaultSettings: () => ({ mode: 'music', years: [1980, MAX_Y], austro: 'alle', target: 15, audio: 'all', guessTime: 0 }),
   sanitize,
   _test: { LIB, titleOk, artistOk, resolveSong, resolveLyrics },
 };

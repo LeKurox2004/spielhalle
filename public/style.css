@@ -1347,3 +1347,25 @@ button.az-plan:hover { transform: translateY(-5px); border-color: #ffd43b; }
 /* Lady Grau als Figur */
 .az-lady { pointer-events: none; transition: transform .8s cubic-bezier(.3, 1.2, .5, 1); }
 .az-lady.busy > g { filter: drop-shadow(0 0 8px #e6e6e6) drop-shadow(0 0 2px #fff); }
+
+/* Leiste mit zwei Schiebern (Zeitraum) */
+.rng-box { max-width: 680px; margin-bottom: 12px; }
+.rng-val { display: flex; align-items: baseline; gap: 8px; font: 700 22px Fredoka, sans-serif; color: var(--text); margin-bottom: 4px; }
+.rng-val span { color: var(--muted); }
+.rng-val .rng-n { margin-left: auto; font: 600 14px Inter, sans-serif; font-style: normal; color: var(--muted); }
+.rng-val .rng-n.none { color: #ff6b6b; }
+.rng { position: relative; height: 38px; }
+.rng-track { position: absolute; left: 12px; right: 12px; top: 16px; height: 6px; border-radius: 3px; background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 1px var(--line); }
+.rng-fill { position: absolute; top: 16px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #ffd06e, #f0a42a); box-shadow: 0 0 10px -2px rgba(245, 185, 66, .7); }
+.rng-track .rng-fill { top: 0; }
+.rng input { position: absolute; inset: 0; width: 100%; height: 38px; margin: 0; background: none; pointer-events: none; -webkit-appearance: none; appearance: none; }
+.rng input::-webkit-slider-runnable-track { background: none; height: 38px; }
+.rng input::-moz-range-track { background: none; }
+.rng input::-webkit-slider-thumb { pointer-events: auto; -webkit-appearance: none; width: 24px; height: 24px; margin-top: 7px; border-radius: 50%; background: linear-gradient(180deg, #ffe09a, #f0a42a); border: 3px solid #3a2400; box-shadow: 0 3px 8px rgba(0, 0, 0, .45); cursor: grab; }
+.rng input::-moz-range-thumb { pointer-events: auto; width: 18px; height: 18px; border-radius: 50%; background: linear-gradient(180deg, #ffe09a, #f0a42a); border: 3px solid #3a2400; box-shadow: 0 3px 8px rgba(0, 0, 0, .45); cursor: grab; }
+.rng input:active::-webkit-slider-thumb { cursor: grabbing; transform: scale(1.12); }
+.rng input:disabled::-webkit-slider-thumb { cursor: default; filter: saturate(.4) brightness(.8); }
+.rng input:disabled::-moz-range-thumb { cursor: default; filter: saturate(.4) brightness(.8); }
+.rng-scale { position: relative; height: 16px; margin: 0 12px; font-size: 11.5px; color: var(--muted); }
+.rng-scale span { position: absolute; left: calc(var(--p) * 100%); transform: translateX(-50%); }
+.rng-pre button { height: 30px; padding: 0 11px; font-size: 13px; }
