@@ -207,10 +207,10 @@ BG.ludo = {
     LUDO_GOAL.forEach((g, i) => g.forEach(([x, y]) => { s += `<circle cx="${x * 10 + 5}" cy="${y * 10 + 5}" r="3.9" fill="${LUDO_COL[i]}" opacity=".75" stroke="rgba(0,0,0,.2)" stroke-width=".7"/>`; }));
     s += `<g transform="translate(55 55) rotate(45)"><rect x="-3.4" y="-3.4" width="6.8" height="6.8" rx="1.4" fill="#e9dcb8"/></g>`;
     stage.innerHTML = `<div class="ludo-wrap">
-      <svg class="ludo" id="ludo" viewBox="-2 -2 114 114"><g id="lbg">${s}</g><g id="ltargets"></g><g id="lpieces"></g></svg>
+      <svg class="ludo" id="ludo" viewBox="-2 -2 114 114"><g id="lbg">${s}</g><g id="ltargets"></g><g id="lpieces"></g><g id="lfx"></g></svg>
       <div class="ludo-side"><button class="ludo-die" id="ldie"><div class="die" id="ld"></div></button><div class="ludo-info" id="linfo"></div></div></div>`;
     setDie($('#ld'), 6);
-    this.pos = {}; this.els = {};
+    this.pos = {}; this.els = {}; this.pendingCap = {}; this.capRun = {};
     $('#ldie').onclick = () => { const g = G(); if (g.me === g.cur && g.phase === 'roll') { SFX.play('click'); doAct('roll'); } };
     $('#lpieces').onclick = e => {
       const p = e.target.closest('[data-pi]'); const g = G();
@@ -221,7 +221,7 @@ BG.ludo = {
     $('#lpieces').addEventListener('mouseover', e => this.hover(e, true));
     $('#lpieces').addEventListener('mouseout', e => this.hover(e, false));
   },
-  reset() { this.pos = {}; this.els = {}; const l = $('#lpieces'); if (l) l.innerHTML = ''; },
+  reset() { this.pos = {}; this.els = {}; this.pendingCap = {}; this.capRun = {}; const l = $('#lpieces'); if (l) l.innerHTML = ''; const f = $('#lfx'); if (f) f.innerHTML = ''; },
   hover(e, on) {
     const g = G(), p = e.target.closest('[data-pi]'), t = $('#ltargets');
     if (!on || !p || g.me !== g.cur || g.phase !== 'move') { t.innerHTML = ''; return; }
@@ -253,7 +253,13 @@ BG.ludo = {
       const prev = this.pos[id];
       if (prev !== rel) {
         this.pos[id] = rel;
-        if (prev >= 0 && rel > prev && rel - prev <= 6) this.walk(el, pl.seat, prev, rel, i);
+        // läuft noch eine Schlag-Szene für diese Figur? Dann sofort beenden
+        if (this.capRun[id]) this.capRun[id]();
+        if (prev >= 0 && rel < 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          // geschlagen: Figur bleibt stehen, bis der Angreifer ankommt – die Szene startet im Effekt "move"
+          const pend = this.pendingCap[id] = { from: ludoXY(pl.seat, prev, i), home: ludoXY(pl.seat, -1, i) };
+          setTimeout(() => { if (this.pendingCap[id] === pend) { delete this.pendingCap[id]; el.classList.add('jump'); el.style.transform = `translate(${pend.home[0]}px,${pend.home[1]}px)`; setTimeout(() => el.classList.remove('jump'), 500); } }, 250);
+        } else if (prev >= 0 && rel > prev && rel - prev <= 6) this.walk(el, pl.seat, prev, rel, i);
         else { const [x, y] = ludoXY(pl.seat, rel, i); el.classList.add('jump'); el.style.transform = `translate(${x}px,${y}px)`; setTimeout(() => el.classList.remove('jump'), 500); }
       }
     }));
@@ -279,6 +285,108 @@ BG.ludo = {
     step();
     setTimeout(() => el.classList.remove('walking'), (to - from) * 150 + 200);
   },
+  /* ---------- Schlag-Szenen (5 Varianten, der Server wählt eine für alle) ---------- */
+  knockout(vid, aid, pend, cv) {
+    const el = this.els[vid], att = this.els[aid], fxL = $('#lfx'); if (!el || !fxL) return;
+    const inner = el.querySelector('.pawn-in'), aInner = att && att.querySelector('.pawn-in');
+    const [x0, y0] = pend.from, [x1, y1] = pend.home;
+    const anims = [], timers = [], made = [];
+    let done = false;
+    const halt = () => (done ? new Promise(() => {}) : undefined);
+    const anim = (e, kf, ms, o = {}) => { if (done) return new Promise(() => {}); const a = e.animate(kf, { duration: ms, easing: 'ease-in-out', fill: 'forwards', ...o }); anims.push(a); return a.finished.catch(() => {}).then(halt); };
+    const wait = ms => new Promise(r => timers.push(setTimeout(r, ms))).then(halt);
+    const sfx = n => { if (!done) SFX.play(n); };
+    const mk = (tag, at, parent = fxL) => { if (done) return document.createElementNS(SVGNS, tag); const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); parent.appendChild(e); made.push(e); return e; };
+    const tr = (x, y, extra = '') => `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) ${extra}`;
+    const word = (text, x, y, col = '#ffd43b') => {
+      // im Brett halten (Wörter am Rand nicht abschneiden)
+      x = Math.max(4 + text.length * 2, Math.min(106 - text.length * 2, x)); y = Math.max(18, y);
+      const t = mk('text', { 'text-anchor': 'middle', 'font-family': 'Fredoka, sans-serif', 'font-weight': 700, 'font-size': 6.5, fill: col, stroke: '#2a1b0b', 'stroke-width': 1.4, 'paint-order': 'stroke' });
+      t.textContent = text;
+      anim(t, [{ transform: tr(x, y - 6, 'rotate(-10deg) scale(.2)'), opacity: 0 }, { transform: tr(x, y - 9, 'rotate(-10deg) scale(1.2)'), opacity: 1, offset: .25 }, { transform: tr(x, y - 11, 'rotate(-6deg) scale(1)'), opacity: 1, offset: .75 }, { transform: tr(x, y - 13, 'rotate(-6deg) scale(1)'), opacity: 0 }], 1000, { easing: 'ease-out' });
+    };
+    const stars = (x, y, n = 7, col = '#ffd43b') => { for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + Math.random() * .4, L = 4 + Math.random() * 4; const st = mk('path', { d: 'M0 -1.6 L.5 -.5 L1.6 -.4 L.8 .4 L1 1.6 L0 1 L-1 1.6 L-.8 .4 L-1.6 -.4 L-.5 -.5Z', fill: col }); anim(st, [{ transform: tr(x, y, 'scale(.4)'), opacity: 1 }, { transform: tr(x + Math.cos(a) * L, y + Math.sin(a) * L, 'scale(1) rotate(90deg)'), opacity: 0 }], 520, { easing: 'ease-out' }); } };
+    const puff = (x, y, n = 5) => { for (let k = 0; k < n; k++) { const c = mk('circle', { r: 1.6, fill: k % 2 ? '#e9e2d0' : '#cfc6b2' }); anim(c, [{ transform: tr(x, y, 'scale(.4)'), opacity: .9 }, { transform: tr(x + (Math.random() - .5) * 9, y - 1 - Math.random() * 4, 'scale(1.6)'), opacity: 0 }], 600, { easing: 'ease-out' }); } };
+    const land = () => { puff(x1, y1 + 2, 4); sfx('drop'); return anim(inner, [{ transform: 'scale(1.3,.6)' }, { transform: 'scale(.9,1.15)' }, { transform: 'scale(1)' }], 320, { fill: 'none', easing: 'ease-out' }); };
+    // Figur fliegt auf eigener Bahn: Übergänge aus, über allen anderen zeichnen
+    el.classList.add('ko'); el.parentNode.appendChild(el); if (att) att.parentNode.appendChild(att);
+    el.style.transform = tr(x0, y0);
+    const arc = (h, n = 16) => { const kf = []; for (let k = 0; k <= n; k++) { const t = k / n, py = Math.min(y0, y1) - h; kf.push({ transform: tr(x0 + (x1 - x0) * t, (1 - t) ** 2 * y0 + 2 * (1 - t) * t * py + t * t * y1) }); } return kf; };
+    const V = [
+      // 0: Weggekickt – im hohen Bogen, wirbelnd
+      async () => {
+        word('KICK!', x0, y0); stars(x0, y0); sfx('capture');
+        if (aInner) anim(aInner, [{ transform: 'rotate(0)' }, { transform: 'rotate(-25deg) translateX(-1px)' }, { transform: 'rotate(0)' }], 300, { fill: 'none' });
+        anim(inner, [{ transform: 'rotate(0)' }, { transform: 'rotate(720deg)' }], 800, { fill: 'none', easing: 'linear' });
+        await anim(el, arc(28), 800, { easing: 'linear' });
+        await land();
+      },
+      // 1: Plattgemacht – Angreifer springt drauf
+      async () => {
+        if (aInner) await anim(aInner, [{ transform: 'translateY(0)' }, { transform: 'translateY(-9px)', offset: .5 }, { transform: 'translateY(0)' }], 360, { fill: 'none', easing: 'ease-in' });
+        word('PLATT!', x0, y0, '#ff8fb1'); stars(x0, y0 + 2, 6, '#fff'); sfx('capture');
+        const flat = inner.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.9,.18)' }], { duration: 120, easing: 'ease-out', fill: 'forwards' }); anims.push(flat);
+        await flat.finished.catch(() => {}).then(halt);
+        await wait(280);
+        await anim(el, arc(10, 12), 520, { easing: 'ease-in-out' });
+        flat.cancel();
+        puff(x1, y1 + 2, 5); sfx('drop');
+        await anim(inner, [{ transform: 'scale(1.9,.18)' }, { transform: 'scale(.8,1.3)' }, { transform: 'scale(1)' }], 380, { fill: 'none', easing: 'cubic-bezier(.3,1.6,.5,1)' });
+      },
+      // 2: Rakete – mit Feuerschweif aus dem Bild, fällt zu Hause runter
+      async () => {
+        word('WUSCH!', x0, y0, '#ffb03b'); sfx('capture');
+        const flame = mk('path', { d: 'M-1.6 3 Q0 9 1.6 3 Z', fill: '#ff8a1f' }, inner);
+        const core = mk('path', { d: 'M-.8 3 Q0 6.5 .8 3 Z', fill: '#ffe08a' }, inner);
+        anim(flame, [{ transform: 'scaleY(.6)' }, { transform: 'scaleY(1.2)' }], 90, { iterations: 12, direction: 'alternate', fill: 'none' });
+        await anim(inner, [{ transform: 'translateX(0)' }, { transform: 'translateX(-.6px)' }, { transform: 'translateX(.6px)' }, { transform: 'translateX(0)' }], 200, { iterations: 2, fill: 'none' });
+        for (let k = 0; k < 5; k++) timers.push(setTimeout(() => puff(x0, y0 + 3 - k * 12, 2), k * 80));
+        await anim(el, [{ transform: tr(x0, y0) }, { transform: tr(x0, -24) }], 420, { easing: 'ease-in' });
+        flame.remove(); core.remove();
+        await anim(el, [{ transform: tr(x1, -24) }, { transform: tr(x1, y1) }], 380, { easing: 'ease-in' });
+        await land();
+      },
+      // 3: Strike – kippt um und prallt wie eine Flipperkugel nach Hause
+      async () => {
+        word('STRIKE!', x0, y0, '#5ec8f2'); stars(x0, y0, 6, '#5ec8f2'); sfx('capture');
+        const pts = [[x0, y0], [x0 < 55 ? 104 : 6, Math.max(8, Math.min(102, y0 + (y1 < 55 ? -30 : 30)))], [x1 < 55 ? 30 : 80, y1 < 55 ? 4 : 106], [x1, y1]];
+        anim(inner, [{ transform: 'rotate(0)' }, { transform: 'rotate(90deg)', offset: .1 }, { transform: 'rotate(990deg)', offset: .9 }, { transform: 'rotate(1080deg)' }], 1000, { fill: 'none', easing: 'linear' });
+        for (let k = 1; k < pts.length; k++) {
+          await anim(el, [{ transform: tr(...pts[k - 1]) }, { transform: tr(...pts[k]) }], 330, { easing: 'linear' });
+          if (k < pts.length - 1) { stars(...pts[k], 5, '#fff'); sfx('marble'); }
+        }
+        await land();
+      },
+      // 4: Wirbelwind – dreht sich weg und taucht zu Hause wieder auf
+      async () => {
+        word('WIRBEL!', x0, y0, '#b38cff'); sfx('capture');
+        for (let k = 0; k < 3; k++) {
+          const r = mk('circle', { r: 2.5 + k * 1.6, fill: 'none', stroke: '#b38cff', 'stroke-width': .7, 'stroke-dasharray': '2 1.5', opacity: .9 });
+          anim(r, [{ transform: tr(x0, y0, 'rotate(0)'), opacity: .9 }, { transform: tr(x0, y0, 'rotate(540deg) scale(.2)'), opacity: 0 }], 700, { easing: 'ease-in' });
+        }
+        const spin = inner.animate([{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(1080deg) scale(0)' }], { duration: 650, easing: 'ease-in', fill: 'forwards' }); anims.push(spin);
+        await spin.finished.catch(() => {}).then(halt);
+        el.style.transform = tr(x1, y1);
+        stars(x1, y1, 8, '#fff');
+        sfx('award');
+        spin.cancel();
+        await anim(inner, [{ transform: 'rotate(-360deg) scale(0)' }, { transform: 'rotate(0) scale(1.25)', offset: .7 }, { transform: 'rotate(0) scale(1)' }], 450, { easing: 'ease-out', fill: 'none' });
+      },
+    ];
+    const finish = () => {
+      if (done) return; done = true;
+      delete this.capRun[vid];
+      timers.forEach(clearTimeout); anims.forEach(a => { try { a.cancel(); } catch {} });
+      made.forEach(e => e.remove());
+      el.classList.remove('ko'); inner.style.transform = '';
+      const gg = G(), [p, i] = vid.split('-').map(Number), r = this.pos[vid], pl = gg && gg.players[p];
+      const [hx, hy] = pl ? ludoXY(pl.seat, r < 0 ? -1 : r, i) : [x1, y1];
+      el.style.transform = tr(hx, hy);
+    };
+    this.capRun[vid] = finish;
+    const v = Number.isInteger(cv) && V[cv] ? cv : Math.floor(Math.random() * V.length);
+    V[v]().catch(() => {}).finally(finish);
+  },
   hint(g) { return g.phase === 'roll' ? 'Tippe auf den Würfel' : 'Wähle eine leuchtende Figur'; },
   score(p) { return `${p.goal}/4`; },
   stat(p) {
@@ -300,7 +408,17 @@ BG.ludo = {
         }
       }, 60);
     }
-    if (f.k === 'move' && f.capture) setTimeout(() => { SFX.play('capture'); if (f.capture.p === g.me) toast(`${g.players[f.p].name} hat dich geschlagen!`, 'err'); }, Math.min(6, f.to - Math.max(f.from, 0)) * 150);
+    if (f.k === 'move' && f.capture) {
+      // erst wenn der Angreifer angekommen ist
+      const delay = f.from < 0 ? 450 : Math.min(6, f.to - f.from) * 150 + 40;
+      const vid = f.capture.p + '-' + f.capture.i, pend = this.pendingCap[vid];
+      delete this.pendingCap[vid];
+      setTimeout(() => {
+        if (pend && this.els[vid]) this.knockout(vid, f.p + '-' + f.i, pend, f.cv);
+        else SFX.play('capture');
+        if (f.capture.p === g.me) toast(`${g.players[f.p].name} hat dich geschlagen!`, 'err');
+      }, delay);
+    }
     if (f.k === 'move' && f.from < 0) SFX.play('settlement');
     if (f.k === 'again' && f.p === g.me) toast('Sechs – nochmal würfeln!', 'ok');
   },

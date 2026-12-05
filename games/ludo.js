@@ -81,7 +81,8 @@ class Game extends BaseGame {
       this.players[m.capture.p].pieces[m.capture.i] = -1;
       this.addLog(p, `schlägt ${this.players[m.capture.p].name}`);
     }
-    this.fx.push({ k: 'move', p, ...m });
+    // cv: welche Schlag-Animation alle Spieler sehen (gleich für alle)
+    this.fx.push({ k: 'move', p, ...m, ...(m.capture ? { cv: Math.floor(Math.random() * 5) } : {}) });
     if (m.to >= 40 && m.from < 40) this.addLog(p, 'bringt eine Figur ins Ziel');
     if (pl.pieces.every(r => r >= 40)) { this.finish({ p }); return null; }
     if (this.die === 6) {
@@ -187,6 +188,8 @@ const bot = {
 
 module.exports = {
   bot,
+  // Würfelglück: keine Auswahl der Schwierigkeit, Bots spielen immer gleich gut
+  botLevel: 'hard',
   id: 'ludo', local: true, name: 'Ludo', aliases: ["Mensch ärgere dich nicht","Mensch ärger dich nicht","Mensch aergere dich nicht"], tag: '2–4 Spieler', minPlayers: 2, maxPlayers: 4, cats: ['klassiker', 'brett', 'gruppe'],
   Game, SETTINGS,
   defaultSettings: () => ({ capture: 'off', turnTime: 30 }),

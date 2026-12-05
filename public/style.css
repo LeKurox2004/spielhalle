@@ -752,6 +752,8 @@ h1, h2, h3, h4 { font-family: var(--head); margin: 0; font-weight: 600; letter-s
 .ludo-info i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
 .pawn { transition: transform .14s ease-out; cursor: default; }
 .pawn.jump { transition: transform .45s cubic-bezier(.3, 1.4, .5, 1); }
+.pawn.ko { transition: none; pointer-events: none; }
+#lfx { pointer-events: none; }
 .pawn-in { transform-box: fill-box; transform-origin: center bottom; }
 .pawn.walking .pawn-in { animation: hop .15s ease-in-out infinite; }
 @keyframes hop { 50% { transform: translateY(-1.6px); } }
@@ -955,6 +957,9 @@ button.ow-tg::after { content: " ⇄"; opacity: .55; }
 .sch-check { fill: rgba(255, 70, 70, .55); filter: blur(.06px); pointer-events: none; }
 .sch-p { transition: transform .32s cubic-bezier(.3, 1.15, .5, 1), opacity .35s; pointer-events: none; }
 .sch-p.gone { opacity: 0; }
+.sch-in { transform-box: fill-box; transform-origin: center bottom; }
+.sch-p.ko { transition: none; }
+#schFx { pointer-events: none; }
 .sch-p svg { overflow: visible; }
 .sch-pc path, .sch-pc circle { stroke-width: 3.2; stroke-linejoin: round; }
 .sch-pc.w path, .sch-pc.w circle { fill: #f7f2e7; stroke: #3a3125; }

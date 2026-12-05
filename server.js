@@ -368,7 +368,8 @@ function handle(u, m) {
       if (!room || room.host !== u.pid || room.game) return;
       const G = GAMES[room.gameType];
       if (!G.bot) return err(u, 'Für dieses Spiel gibt es keine Bots');
-      const level = BOT_LEVELS.includes(m.level) ? m.level : 'medium';
+      // Spiele mit fester Bot-Stärke (z. B. Ludo) ignorieren die Auswahl
+      const level = G.botLevel || (BOT_LEVELS.includes(m.level) ? m.level : 'medium');
       const humans = room.members.filter(pid => present(pid, room)).length;
       if (humans + (room.locals || []).length + room.bots.length >= (G.maxFor ? G.maxFor(room.settings) : G.maxPlayers)) return err(u, 'Alle Plätze sind belegt');
       if (room.bots.length >= 12) return err(u, 'Maximal 12 Bots');
@@ -485,7 +486,7 @@ wss.on('connection', ws => {
         t: 'welcome', token: user.token, pid: user.pid, name: user.name, now: Date.now(),
         version: VERSION, pending: updatePending(),
         games: [...Object.values(GAMES).map(G => ({
-          id: G.id, name: G.name, tag: G.tag, cats: G.cats || [], maps: G.MAP_INFO, settings: G.SETTINGS, bots: !!G.bot, local: !!G.local,
+          id: G.id, name: G.name, tag: G.tag, cats: G.cats || [], maps: G.MAP_INFO, settings: G.SETTINGS, bots: !!G.bot, botLevels: !G.botLevel, local: !!G.local,
           minPlayers: G.minPlayers, maxPlayers: G.maxPlayers,
         })), ...LINKED_GAMES],
       });

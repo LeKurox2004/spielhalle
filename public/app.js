@@ -531,10 +531,11 @@ function memberChip(m) {
       ${S.room && !S.room.game && (m.mine || S.room.isHost) ? `<button class="rmbot" data-rmlocal="${esc(m.pid)}" title="Entfernen">${icon('ui-x')}</button>` : ''}</div>`;
   }
   if (m.bot) {
-    const lv = (BOT_LV.find(x => x[0] === m.level) || [, ''])[1];
+    const gmb = S.room && S.games.find(x => x.id === S.room.gameType);
+    const lv = gmb && gmb.botLevels === false ? '' : (BOT_LV.find(x => x[0] === m.level) || [, ''])[1];
     return `<div class="member bot lv-${m.level}">
       <span class="avatar botav">${icon('ui-bot')}</span>
-      <span class="m-name">${esc(m.name)}</span><span class="lvpill">${lv}</span>
+      <span class="m-name">${esc(m.name)}</span>${lv ? `<span class="lvpill">${lv}</span>` : ''}
       ${S.room && S.room.isHost && !S.room.game ? `<button class="rmbot" data-rmbot="${esc(m.pid)}" title="Entfernen">${icon('ui-x')}</button>` : ''}</div>`;
   }
   return `<div class="member ${m.online ? '' : 'off'} ${m.me ? 'me' : ''}">
@@ -623,7 +624,9 @@ UPDATE.lobby = () => {
   let bhtml = '';
   if (host && gm.bots) {
     S.botLevel = S.botLevel || localStorage.getItem('botLevel') || 'medium';
-    bhtml += `<div class="seg sm">${BOT_LV.map(([k, l]) => `<button data-blv="${k}" class="${S.botLevel === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    // Schwierigkeit nur, wo sie einen Unterschied macht (nicht bei Ludo)
+    if (gm.botLevels !== false) bhtml += `<div class="seg sm">${BOT_LV.map(([k, l]) => `<button data-blv="${k}" class="${S.botLevel === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    bhtml += `
       <button class="btn sm addbot" data-addbot="1" ${full ? 'disabled' : ''}>${icon('ui-bot')}${full ? 'Alle Plätze belegt' : 'Bot hinzufügen'}</button>`;
   }
   if (gm.local) bhtml += `<button class="btn sm addlocal" data-addlocal="1" ${full ? 'disabled' : ''}>${icon('ui-phone')}Spieler an diesem Gerät</button>`;
