@@ -9,6 +9,7 @@ const SETTINGS = [
   { key: 'hand', label: 'Startkarten', type: 'seg', options: [[5, '5'], [7, '7'], [10, '10']] },
   { key: 'stack', label: '+2 / +4 stapeln', type: 'seg', options: [['on', 'Erlaubt'], ['off', 'Aus']] },
   { key: 'call', label: '„Letzte Karte!“ rufen', type: 'seg', options: [['on', 'Pflicht'], ['off', 'Aus']] },
+  { key: 'finish', label: 'Beenden', type: 'seg', options: [['num', 'Nur mit Zahl'], ['any', 'Mit jeder Karte']] },
   { key: 'turnTime', label: 'Zugzeit', type: 'seg', options: TIMES },
 ];
 const PCOL = ['#ff5a5f', '#3e8ef7', '#2fbf8f', '#ffc23d', '#b06bff', '#ff8a3d', '#22c7c7', '#ff6fb5', '#9bd14f', '#8aa1b7', '#e0c3a0', '#7a8cff'];
@@ -34,6 +35,8 @@ class Game extends BaseGame {
     this.handSize = [5, 7, 10].includes(settings.hand) ? settings.hand : 7;
     this.stacking = settings.stack !== 'off';
     this.callRule = settings.call !== 'off';
+    // Mit einer Sonderkarte (Aktion oder Farbwahl) darf man nicht beenden
+    this.numFinish = settings.finish !== 'any';
     this.deck = shuffle(makeDeck(Math.max(1, Math.ceil(n * this.handSize / 60))));
     this.discard = [];
     this.players.forEach(p => { p.hand = []; });
@@ -72,7 +75,10 @@ class Game extends BaseGame {
     this.fx.push({ k: 'draw', p, n: got.length });
     return got;
   }
+  // letzte Karte ist eine Sonderkarte und Beenden geht nur mit einer Zahl?
+  lastBlocked(c, p = this.cur) { return this.numFinish && this.players[p].hand.length === 1 && !/^\d$/.test(c.v); }
   playable(c) {
+    if (this.lastBlocked(c)) return false;
     if (this.stack) return this.stacking && (c.v === this.top().v) && (c.v === 'd2' || c.v === 'w4');
     return c.c === 'w' || c.c === this.color || c.v === this.top().v;
   }
@@ -91,13 +97,15 @@ class Game extends BaseGame {
     if (idx < 0) return 'Diese Karte hast du nicht';
     const c = pl.hand[idx];
     if (this.drawn != null && this.drawn !== id) return 'Nur die gezogene Karte darf noch gespielt werden';
+    if (this.lastBlocked(c, p)) return 'Mit einer Sonderkarte darfst du nicht beenden – zieh eine Karte';
     if (!this.playable(c)) return this.stack ? `Du musst ${this.stack} Karten ziehen` + (this.stacking ? ' oder stapeln' : '') : 'Passt nicht';
     if (c.c === 'w' && !COLORS.includes(color)) return 'Wähle eine Farbe';
     this.acted(p);
     pl.hand.splice(idx, 1);
     this.discard.push(c);
     this.color = c.c === 'w' ? color : c.c;
-    this.fx.push({ k: 'play', p, card: c, color: this.color });
+    const fxPlay = { k: 'play', p, card: c, color: this.color };
+    this.fx.push(fxPlay);
     this.addLog(p, 'legt ' + cardName(c) + (c.c === 'w' ? ' → ' + COL_DE[color] : ''));
     if (!pl.hand.length) { this.finish({ p }); return null; }
     if (pl.hand.length === 1) {
@@ -117,6 +125,8 @@ class Game extends BaseGame {
         this.stack = 0; skip = true;
       }
     }
+    if (['skip', 'rev', 'd2', 'w4'].includes(c.v)) fxPlay.tgt = this.step(); // nächster Spieler (nach Richtungswechsel)
+    fxPlay.dir = this.dir;
     this.advance(skip);
     return null;
   }
@@ -176,7 +186,8 @@ class Game extends BaseGame {
     v.players.forEach((pp, k) => { pp.cards = this.players[k].hand.length; pp.called = this.called === k && this.players[k].hand.length === 1; });
     const me = this.players[i];
     return {
-      ...v, top: this.top(), color: this.color, dir: this.dir, stack: this.stack, stacking: this.stacking, callRule: this.callRule,
+      ...v, top: this.top(), color: this.color, dir: this.dir, stack: this.stack, stacking: this.stacking, callRule: this.callRule, numFinish: this.numFinish,
+      lastBlocked: !!(me && i === this.cur && me.hand.length === 1 && this.lastBlocked(me.hand[0], i)),
       deck: this.deck.length, hand: me ? me.hand : [], drawn: i === this.cur ? this.drawn : null,
       playable: me && i === this.cur ? me.hand.filter(c => this.drawn == null ? this.playable(c) : c.id === this.drawn).map(c => c.id) : [],
       vuln: this.vuln ? this.vuln.p : -1,
@@ -187,7 +198,15 @@ class Game extends BaseGame {
 /* ================= Bot ================= */
 function botPlay(g, i, level) {
   const pl = g.players[i], hand = pl.hand;
-  const ok = hand.filter(c => g.drawn == null ? g.playable(c) : c.id === g.drawn);
+  let ok = hand.filter(c => g.drawn == null ? g.playable(c) : c.id === g.drawn);
+  // Beenden nur mit Zahl: nie so spielen, dass nur noch eine Sonderkarte übrig bleibt
+  const isNum = c => /^\d$/.test(c.v);
+  if (g.numFinish && hand.length === 2) {
+    const leavesSpecial = c => !isNum(hand.find(x => x !== c));
+    const good = ok.filter(c => !leavesSpecial(c));
+    if (g.drawn != null && !good.length) return { a: 'pass' }; // gezogene Karte behalten, nächstes Mal passend legen
+    if (good.length) ok = good;
+  }
   const count = {}; for (const c of hand) if (c.c !== 'w') count[c.c] = (count[c.c] || 0) + 1;
   const bestColor = () => COLORS.slice().sort((a, b) => (count[b] || 0) - (count[a] || 0) || Math.random() - 0.5)[0];
   const call = level === 'easy' ? Math.random() < 0.6 : level === 'medium' ? Math.random() < 0.9 : true;
@@ -233,7 +252,7 @@ module.exports = {
   bot,
   id: 'farbwirbel', name: 'Farbwirbel', aliases: ["Uno"], tag: 'Farbe oder Zahl – leg alles ab', minPlayers: 2, maxPlayers: 12, cats: ['karten', 'gruppe'],
   Game, SETTINGS,
-  defaultSettings: () => ({ hand: 7, stack: 'on', call: 'on', turnTime: 30 }),
+  defaultSettings: () => ({ hand: 7, stack: 'on', call: 'on', finish: 'num', turnTime: 30 }),
   sanitize: (cur, input) => sanitizeBySpec(SETTINGS, cur, input),
   _test: { makeDeck },
 };
