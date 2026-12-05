@@ -39,6 +39,18 @@ function fzSetValue(g, syms) {
   if (j === 1) return rest[0] === rest[1] ? FZ_FIXED[rest[0]] : 10;
   return rest[0] === rest[1] ? FZ_FIXED[rest[0]] : 10;
 }
+// bestes Set der Hand: meiste Truppen, bei Gleichstand möglichst ohne Joker (die heben wir auf)
+function fzBestSet(g) {
+  const h = g.hand || [];
+  let best = null;
+  for (let a = 0; a < h.length; a++) for (let b = a + 1; b < h.length; b++) for (let c = b + 1; c < h.length; c++) {
+    const syms = [h[a].s, h[b].s, h[c].s];
+    if (!fzSetOk(syms)) continue;
+    const val = fzSetValue(g, syms), jokers = syms.filter(s => s === 3).length;
+    if (!best || val > best.val || (val === best.val && jokers < best.jokers)) best = { idx: [a, b, c], syms, val, jokers };
+  }
+  return best;
+}
 
 GAME_ART.feldzug = () => {
   const pat = ['..AAA..BB.', '.AAAACCBBB', '..AACCCBB.', '...DDCC...', '..DDDEEE..', '...DDEEE..'];
@@ -66,6 +78,7 @@ BG.feldzug = {
     $('#fzMap').addEventListener('click', e => this.clickMap(e));
     this.bindZoom();
     $('#fzSide').addEventListener('click', e => this.clickPanel(e));
+    $('#fzSide').addEventListener('toggle', e => { if (e.target.matches && e.target.matches('.fz-rules-d')) this.rulesOpen = e.target.open; }, true);
     $('#fzHud').addEventListener('click', e => this.clickPanel(e));
   },
   reset() { this.built = null; this.sel = null; this.target = null; this.pick = []; this.amt = 1; this.fortN = 1; this.mvN = null; this.dice = 3; this.arm = null; this.own = null; this.prevArm = null; this.prevOwn = null; this.hold = null; this.bId = 0; },
@@ -295,9 +308,15 @@ BG.feldzug = {
     } else if (st === 'setup') {
       h = `<div class="fz-hud-in"><div class="fz-htitle">Aufstellung <span>noch <b class="fz-big">${me.left}</b> Truppen</span></div><p class="fz-htip">Tippe deine leuchtenden Länder an.</p>${amt(me.left)}</div>`;
     } else if (st === 'reinforce') {
+      // Kartentausch geht nur jetzt (Anfang des Zugs) – deshalb direkt hier anbieten
+      const best = fzBestSet(g), must = g.hand.length >= 5;
+      const tradeBtn = best ? `<button class="btn sm primary fz-tradebtn" data-autotrade="1">${best.syms.map(s => fzSymSvg(s, 18)).join('')} Karten tauschen: +${best.val} Truppen</button>` : '';
+      let cards = '';
+      if (must) cards = `<p class="fz-warn">Du hast ${g.hand.length} Karten – du musst jetzt ein Set tauschen.</p><div class="fz-hrow">${tradeBtn}<button class="btn sm ghost" data-goto="cards">Selbst auswählen</button></div>`;
+      else if (best) cards = `<div class="fz-hrow fz-tradehint">${tradeBtn}<span class="fz-ok">oder Länder antippen</span></div>`;
+      else if (g.hand.length >= 3) cards = `<p class="fz-htip fz-muted2">Deine ${g.hand.length} Karten ergeben noch kein Set (3 gleiche oder 3 verschiedene).</p>`;
       h = `<div class="fz-hud-in">${phase}<div class="fz-htitle">Verstärken <span>noch <b class="fz-big">${g.reserve}</b> Truppen</span></div>
-        ${g.hand.length >= 5 ? `<p class="fz-warn">Du hast ${g.hand.length} Karten – erst ein Set tauschen.</p><div class="fz-hrow"><button class="btn sm primary" data-goto="cards">Zu den Karten</button></div>`
-          : `<p class="fz-htip">Tippe deine leuchtenden Länder an.${g.hand.length >= 3 ? ' Du kannst auch Karten tauschen (unten).' : ''}</p>${amt(g.reserve)}`}</div>`;
+        ${cards}${must ? '' : `${best ? '' : '<p class="fz-htip">Tippe deine leuchtenden Länder an.</p>'}${amt(g.reserve)}`}</div>`;
     } else if (st === 'attack') {
       let body;
       if (this.sel == null) body = `<p class="fz-htip">Tippe dein Land (mind. 2 Truppen), dann ein Nachbarland.</p>`;
@@ -338,22 +357,26 @@ BG.feldzug = {
       const w = g.winner && g.players[g.winner.p];
       h += `<div class="fz-box"><h3>Spielende</h3><p>${w ? `<b style="color:${w.color}">${esc(w.name)}</b> hat den Feldzug gewonnen.` : ''}</p></div>`;
     }
-    // Letzter Kampf
-    const f = g.lastFight;
-    if (f && !this.hold && now() - f.ts < 20000 && st !== 'setup') {
-      h += `<div class="fz-box fight"><div class="fz-vs"><span style="color:${g.players[f.p].color}">${esc(T[f.from].name)}</span><i>⚔</i><span style="color:${g.players[f.def].color}">${esc(T[f.to].name)}</span></div>
-        <div class="fz-dice"><div>${f.a.map(n => fzDie(n, 'att')).join('')}</div><div>${f.d.map(n => fzDie(n, 'def')).join('')}</div></div>
-        <p>${f.rounds > 1 ? `${f.rounds} Runden · ` : ''}Angreifer −${f.lossA}, Verteidiger −${f.lossD}${f.won ? ' · <b>erobert!</b>' : ''}</p></div>`;
-    }
-    // Karten
+    // Karten (die Würfel des letzten Kampfs stehen nur noch oben in der Karte)
     if (me && !me.out && (g.hand.length || st !== 'setup')) {
       const canTrade = my && st === 'reinforce';
       const syms = this.pick.map(k => g.hand[k] && g.hand[k].s);
       const ok = this.pick.length === 3 && fzSetOk(syms);
-      h += `<div class="fz-box cards"><h3>Deine Karten <small>${g.hand.length}/5</small></h3>
-        ${g.hand.length ? `<div class="fz-hand">${g.hand.map((c, k) => `<button class="fz-card ${this.pick.includes(k) ? 'on' : ''}" data-card="${k}" ${canTrade ? '' : 'disabled'}>${fzSymSvg(c.s, 30)}<span>${FZ_SYM[c.s]}</span><small>${c.t >= 0 ? esc(T[c.t].name) : 'passt immer'}</small></button>`).join('')}</div>` : '<p class="fz-muted">Erobere in einem Zug mindestens ein Land, dann bekommst du am Zugende eine Karte.</p>'}
-        ${canTrade && g.hand.length >= 3 ? `<button class="btn ${ok ? 'primary' : 'ghost'}" data-trade="1" ${ok ? '' : 'disabled'}>${ok ? `Tauschen: +${fzSetValue(g, syms)} Truppen` : '3 gleiche oder 3 verschiedene wählen'}</button>` : ''}
-        <p class="fz-muted">${g.cardMode === 'fest' ? 'Werte: 3 Schwerter 4 · 3 Reiter 6 · 3 Kanonen 8 · je eins 10' : `Nächster Tausch: +${g.nextTrade} Truppen`}</p></div>`;
+      const best = fzBestSet(g), inSet = new Set(canTrade && best && !this.pick.length ? best.idx : []);
+      // Status: kann ich gerade tauschen?
+      const status = canTrade
+        ? (best ? `<span class="fz-badge ok">Jetzt tauschbar: +${best.val} Truppen</span>` : g.hand.length ? `<span class="fz-badge">Noch kein Set</span>` : '')
+        : best ? `<span class="fz-badge wait">Set bereit – tauschen am Anfang deines nächsten Zugs</span>` : '';
+      h += `<div class="fz-box cards"><h3>Deine Karten <small>${g.hand.length}/5</small></h3>${status}
+        ${g.hand.length ? `<div class="fz-hand">${g.hand.map((c, k) => `<button class="fz-card ${this.pick.includes(k) ? 'on' : ''} ${inSet.has(k) ? 'set' : ''}" data-card="${k}" ${canTrade ? '' : 'disabled'}>${fzSymSvg(c.s, 30)}<span>${FZ_SYM[c.s]}</span><small>${c.t >= 0 ? esc(T[c.t].name) : 'passt immer'}</small></button>`).join('')}</div>` : ''}
+        ${canTrade && g.hand.length >= 3 ? `<button class="btn sm ${ok ? 'primary' : 'ghost'}" data-trade="1" ${ok ? '' : 'disabled'}>${ok ? `Diese 3 tauschen: +${fzSetValue(g, syms)} Truppen` : 'Oder selbst 3 Karten antippen'}</button>` : ''}
+        <details class="fz-rules-d" ${this.rulesOpen ? 'open' : ''}><summary>Wann kann ich tauschen?</summary><ul class="fz-rules">
+          <li><b>Karte bekommen:</b> am Ende deines Zugs, wenn du in dem Zug mindestens ein Land erobert hast.</li>
+          <li><b>Tauschen:</b> nur am Anfang deines Zugs beim Verstärken. Ab 5 Karten musst du tauschen.</li>
+          <li><b>Gültiges Set:</b> 3 gleiche oder 3 verschiedene. Der Joker passt immer.</li>
+          <li><b>Bonus:</b> +2 Truppen auf ein Land, das auf einer getauschten Karte steht und dir gehört.</li>
+        </ul></details>
+        <p class="fz-muted">${g.cardMode === 'fest' ? 'Werte: 3 Schwerter 4 · 3 Reiter 6 · 3 Kanonen 8 · je eins 10' : `Nächster Tausch: +${g.nextTrade} Truppen (steigt mit jedem Tausch)`}</p></div>`;
     }
     // Regionen
     h += `<div class="fz-box regions"><h3>Regionen <small>Ziel: ${g.goalN === g.N ? 'alle Länder' : g.goalN + ' Länder'}</small></h3><div class="fz-regs">${g.board.regions.map(r => {
@@ -422,6 +445,7 @@ BG.feldzug = {
       if (i >= 0) this.pick.splice(i, 1); else { this.pick.push(k); if (this.pick.length > 3) this.pick.shift(); }
       return this.update(g);
     }
+    if (d.autotrade) { const b = fzBestSet(g); if (b) { this.pick = []; return doAct('trade', { cards: b.idx }); } return; }
     if (d.trade && this.pick.length === 3) { const cards = this.pick.slice(); this.pick = []; return doAct('trade', { cards }); }
   },
   /* ---------- Kampfszene (Schwerter, Schützen, Kanonen) ---------- */
@@ -536,6 +560,7 @@ BG.feldzug = {
     };
     const showDice = () => {
       const fl = $('#fzFlash'); if (!fl || !alive()) return;
+      clearTimeout(this.flT); // alte Ausblendung eines vorherigen Kampfs abbrechen
       fl.innerHTML = `<div class="fz-fl-dice"><div>${f.a.map(n => fzDie(n, 'att')).join('')}</div><span>gegen</span><div>${f.d.map(n => fzDie(n, 'def')).join('')}</div></div>`;
       // Würfel auf die Seite, die von der Schlacht weg liegt
       const vb = $('#fzMap').viewBox.baseVal, side = vb && vb.width && (mid[0] - vb.x) / vb.width < 0.5 ? 'al-right' : 'al-left';
@@ -547,7 +572,7 @@ BG.feldzug = {
       const b = document.createElement('b');
       b.textContent = f.won ? 'Erobert!' : `−${f.lossA} / −${f.lossD}`;
       fl.appendChild(b);
-      clearTimeout(this.flT); this.flT = setTimeout(() => { fl.className = 'fz-flash'; }, 1400 * k);
+      clearTimeout(this.flT); this.flT = setTimeout(() => { fl.className = 'fz-flash'; }, 3200);
     };
     const losses = () => {
       if (f.lossA) { setHold(f.from, preFrom - f.lossA); minus(f.from, f.lossA); }
@@ -657,7 +682,7 @@ BG.feldzug = {
     if (f.k === 'place') SFX.play('drop');
     if (f.k === 'move') SFX.play('step');
     if (f.k === 'trade') SFX.play('award');
-    if (f.k === 'card' && f.p === g.me) { SFX.play('dev'); toast('Neue Karte für dich!', 'ok'); }
+    if (f.k === 'card' && f.p === g.me) { SFX.play('dev'); toast('Neue Karte! Tauschen kannst du am Anfang deines nächsten Zugs.', 'ok'); }
     if (f.k === 'fight' && this.battle(f, g)) return;
     if (f.k === 'conquer' && this.bLive) { if (f.def === g.me && !g.hot && T) toast(`${g.players[f.p].name} erobert ${T[f.t].name}!`, 'err'); return; }
     if (f.k === 'fight') {

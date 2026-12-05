@@ -1404,7 +1404,7 @@ button.az-plan:hover { transform: translateY(-5px); border-color: #ffd43b; }
 .fz-arrow.fort path { stroke: #ffd43b; } .fz-arrow.fort .head { fill: #ffd43b; }
 .fz-arrow.old { opacity: .7; }
 @keyframes fzMarch { to { stroke-dashoffset: -7; } }
-.fz-side { min-height: 0; max-height: 38vh; overflow-y: auto; padding-right: 2px; }
+.fz-side { min-height: 0; max-height: 28vh; overflow-y: auto; padding-right: 2px; }
 .fz-panel { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
 .fz-panel > .fz-box { flex: 1 1 240px; min-width: 0; }
 .fz-panel > .fz-box:first-child { flex: 1.4 1 300px; }
@@ -1494,3 +1494,21 @@ button.az-plan:hover { transform: translateY(-5px); border-color: #ffd43b; }
 .fz-flash.al-left { align-items: flex-start; padding-left: 12px; }
 .fz-flash.al-right { align-items: flex-end; padding-right: 60px; }
 @media (max-width: 760px) { .fz-hud { left: 6px; right: 48px; bottom: 6px; } .fz-hud-in { padding: 8px 10px; font-size: 12.5px; } .fz-htitle { font-size: 14px; } .fz-phases { font-size: 10.5px; } .fz-hud .btn.sm { padding: 5px 9px; } }
+
+/* Feldzug: Kartentausch verständlich */
+.fz-badge { display: inline-block; margin: 0 0 8px; padding: 3px 10px; border-radius: 999px; font: 600 12px Inter, sans-serif; background: rgba(255, 255, 255, .08); color: var(--muted); border: 1px solid var(--line-2); }
+.fz-badge.ok { background: rgba(79, 209, 139, .16); color: var(--ok); border-color: rgba(79, 209, 139, .45); }
+.fz-badge.wait { color: #ffd77e; border-color: rgba(245, 185, 66, .4); }
+.fz-card.set { border-color: var(--ok); box-shadow: 0 0 0 2px rgba(79, 209, 139, .35); }
+.fz-rules { margin: 10px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; color: #cfe0f0; font-size: 12.5px; }
+.fz-rules b { color: var(--text); font-weight: 600; }
+.fz-ok { color: var(--ok); font-weight: 600; }
+.fz-muted2 { color: var(--muted) !important; }
+.fz-tradebtn { display: inline-flex; align-items: center; gap: 4px; }
+.fz-tradebtn svg { flex: none; background: #fbf6ea; border-radius: 4px; }
+.fz-rules-d { margin-top: 8px; }
+.fz-rules-d summary { cursor: pointer; color: var(--accent-2); font: 600 12.5px Inter, sans-serif; list-style: none; }
+.fz-rules-d summary::before { content: "▸ "; }
+.fz-rules-d[open] summary::before { content: "▾ "; }
+.fz-rules-d summary::-webkit-details-marker { display: none; }
+.fz-box.cards .fz-hand + .btn.sm { margin-bottom: 2px; }
