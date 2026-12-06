@@ -519,15 +519,18 @@ class Game {
     if (type === 'monopoly' && !RES.includes(res)) return 'Wähle einen Rohstoff';
     if (type === 'road' && (pl.pieces.road <= 0 || !this.validRoads(p).length)) return 'Kein Platz für Straßen';
     pl.dev.splice(idx, 1); this.devPlayed = true;
-    this.fx.push({ k: 'devplay', p, type });
+    const dfx = { k: 'devplay', p, type };
+    this.fx.push(dfx);
     this.addLog(p, `spielt ${DEV_DE[type]}`);
     if (type === 'knight') { pl.knights++; this.updateArmy(p); this.phase = 'robber'; }
     else if (type === 'road') { this.phase = 'roadBuilding'; this.freeRoads = 2; }
     else if (type === 'plenty') { this.give(p, r1, 1); this.give(p, r2, 1); }
     else if (type === 'monopoly') {
       let tot = 0;
+      dfx.res = res; dfx.from = [];
       this.players.forEach((o, i) => {
         if (i === p || this.mates(p, i)) return;
+        if (o.res[res]) dfx.from.push({ p: i, n: o.res[res] });
         tot += o.res[res]; pl.res[res] += o.res[res]; o.res[res] = 0;
       });
       this.addLog(p, `erhält ${tot} ${RES_DE[res]}`);
@@ -552,7 +555,7 @@ class Game {
     if (this.players[p].res[give] < n) return 'Zu wenig ' + RES_DE[give];
     if (this.bank[get] < 1) return 'Die Bank hat kein ' + RES_DE[get];
     this.players[p].res[give] -= n; this.bank[give] += n; this.give(p, get, 1);
-    this.fx.push({ k: 'trade', p });
+    this.fx.push({ k: 'trade', p, give, n, get });
     this.addLog(p, `tauscht ${n} ${RES_DE[give]} gegen 1 ${RES_DE[get]}`);
     return null;
   }
@@ -626,14 +629,14 @@ class Game {
       const c = lens.map((l, i) => l === max ? i : -1).filter(i => i >= 0);
       h = max >= 5 && c.length === 1 ? c[0] : -1;
     }
-    if (h !== this.lr.p && h >= 0) { this.addLog(h, 'hat die längste Handelsstraße'); this.fx.push({ k: 'award', p: h }); }
+    if (h !== this.lr.p && h >= 0) { this.addLog(h, 'hat die längste Handelsstraße'); this.fx.push({ k: 'award', p: h, what: 'road' }); }
     this.lr = { p: h, len: h >= 0 ? lens[h] : 0 };
   }
   updateArmy(p) {
     const n = this.players[p].knights;
     if (this.la.p === p) { this.la.n = n; return; }
     const cur = this.la.p >= 0 ? this.players[this.la.p].knights : 0;
-    if (n >= 3 && n > cur) { this.la = { p, n }; this.addLog(p, 'hat die größte Rittermacht'); this.fx.push({ k: 'award', p }); }
+    if (n >= 3 && n > cur) { this.la = { p, n }; this.addLog(p, 'hat die größte Rittermacht'); this.fx.push({ k: 'award', p, what: 'army' }); }
   }
   vp(i, hidden) {
     let v = 0;

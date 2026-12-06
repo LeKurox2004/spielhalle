@@ -688,7 +688,7 @@ MOUNT.game = () => {
           <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="2.5" stdDeviation="1.8" flood-color="#000" flood-opacity=".5"/></filter>
           <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
         </defs>
-        <g id="L-water"></g><g id="L-shore"></g><g id="L-tiles"></g><g id="L-glow"></g><g id="L-harbors"></g>
+        <g id="L-water"></g><g id="L-shore"></g><g id="L-tiles"></g><g id="L-dark"></g><g id="L-glow"></g><g id="L-harbors"></g>
         <g id="L-roads"></g><g id="L-bld"></g><g id="L-robber"></g><g id="L-hits"></g><g id="L-fx"></g>
       </svg>
       <div class="bank" id="bank"></div>
@@ -711,6 +711,7 @@ MOUNT.game = () => {
     <div id="modal"></div>
   </div>`;
   S.boardId = null; S.prevG = null; S.hitKey = ''; S.prevRes = null; S.prevBank = null;
+  S.ifxHide = { e: new Set(), v: new Set() }; S.robAt = null; S.robFrom = null; S.darkH = null;
   bindSound();
   bindChat();
   $('#leaveBtn').onclick = () => {
@@ -766,6 +767,7 @@ function buildBoard(g) {
       <polygon points="${shine}" fill="url(#shine)" stroke="rgba(255,255,255,.18)" stroke-width="1.5"/>
       ${deco}${h.num ? token(h.num) : ''}</g></g>`;
   }).join('');
+  const hpts = [];
   $('#L-harbors').innerHTML = B.harbors.map(hb => {
     const [a, b] = B.edges[hb.e];
     const [ax, ay] = vxy(...B.verts[a]), [bx, by] = vxy(...B.verts[b]);
@@ -773,6 +775,7 @@ function buildBoard(g) {
     const mx = (ax + bx) / 2, my = (ay + by) / 2;
     const l = Math.hypot(mx - cx, my - cy), dx = (mx - cx) / l, dy = (my - cy) / l;
     const px = mx + dx * 34, py = my + dy * 34;
+    hpts.push({ e: hb.e, type: hb.type, x: px, y: py, dx, dy });
     const plank = (vx2, vy2) => `M${px.toFixed(1)},${py.toFixed(1)} L${(px + (vx2 - px) * 0.82).toFixed(1)},${(py + (vy2 - py) * 0.82).toFixed(1)}`;
     const ratio = hb.type === 'any' ? '3:1' : '2:1';
     const inside = hb.type === 'any'
@@ -782,6 +785,7 @@ function buildBoard(g) {
       <path d="${plank(ax, ay)} ${plank(bx, by)}" stroke="#a87443" stroke-width="4.5" stroke-linecap="round"/>
       <g transform="translate(${px.toFixed(1)},${py.toFixed(1)})">${inside}</g></g>`;
   }).join('');
+  S.harborPts = hpts;
   $('#L-robber').innerHTML = `<g id="robber"><g class="robber-in">
     <ellipse cx="0" cy="16" rx="12" ry="4.5" fill="rgba(0,0,0,.4)"/>
     <path d="M-10 15 Q-11 -1 -4.5 -4 A7.5 7.5 0 1 1 4.5 -4 Q11 -1 10 15Z" fill="#262a33" stroke="#0d0f13" stroke-width="1.6"/>
@@ -793,6 +797,7 @@ function buildBoard(g) {
   S.home = { x: x0, y: y0, w: Math.max(...xs) - x0 + HS * 0.6, h: Math.max(...ys) - y0 + HS * 0.6 };
   S.vb = { ...S.home };
   setVB();
+  S.darkH = null;
 }
 function token(n) {
   const red = n === 6 || n === 8, pips = 6 - Math.abs(7 - n);
@@ -870,7 +875,8 @@ function renderPieces(g) {
     const [ax, ay] = vertexXY(g, a), [bx, by] = vertexXY(g, b);
     const k = 0.16, x1 = ax + (bx - ax) * k, y1 = ay + (by - ay) * k, x2 = bx + (ax - bx) * k, y2 = by + (ay - by) * k;
     const isNew = prev && prev.roads[e] !== p;
-    roads.push(`<g class="piece${isNew ? ' grow' : ''}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#14161a" stroke-width="12.5" stroke-linecap="round"/>
+    const hid = S.ifxHide && S.ifxHide.e.has(e) ? ' style="opacity:0"' : '';
+    roads.push(`<g class="piece${isNew ? ' grow' : ''}" data-e="${e}"${hid}><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#14161a" stroke-width="12.5" stroke-linecap="round"/>
       <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${g.players[p].color}" stroke-width="7.5" stroke-linecap="round"/></g>`);
   });
   $('#L-roads').innerHTML = roads.join('');
@@ -881,11 +887,19 @@ function renderPieces(g) {
     const pb = prev && prev.bld[v];
     const isNew = prev && (!pb || pb.type !== b.type);
     const sz = b.type === 'city' ? 58 : 46;
-    blds.push(`<g transform="translate(${x},${y})"><g class="piece${isNew ? ' drop' : ''}">
+    const hid = S.ifxHide && S.ifxHide.v.has(v) ? ' style="opacity:0"' : '';
+    blds.push(`<g transform="translate(${x},${y})" data-v="${v}"${hid}><g class="piece${isNew ? ' drop' : ''}">
       <use href="#pc-${b.type}" x="${-sz / 2}" y="${-sz / 2 - 2}" width="${sz}" height="${sz}" style="color:${g.players[b.p].color}" filter="url(#shadow)"/></g></g>`);
   });
   $('#L-bld').innerHTML = blds.join('');
   const [rx, ry] = robberXY(g);
+  if (!S.robAt || S.robAt[0] !== rx || S.robAt[1] !== ry) { S.robFrom = S.robAt; S.robAt = [rx, ry]; }
+  // Räuberfeld bleibt abgedunkelt
+  if (S.darkH !== g.robber) {
+    S.darkH = g.robber;
+    const hx = g.board.hexes[g.robber], [dx, dy] = hexC(hx.q, hx.r);
+    $('#L-dark').innerHTML = `<polygon class="robdark" transform="translate(${dx},${dy})" points="${hexPoly(0.975)}"/>`;
+  }
   const rob = $('#robber');
   if (rob) {
     rob.style.transform = `translate(${rx}px,${ry}px)`;
@@ -979,17 +993,25 @@ function handleFx(list) {
           glowHexes(g, sum);
           if (sum === 7) { banner('7 – Räuber!', '#ff6b6b'); SFX.play('robber'); }
           else if (f.items.length) {
-            floatChips(g, f.items);
+            if (window.IFX) IFX.harvest(g, f.items, () => floatChips(g, f.items)); else floatChips(g, f.items);
             if (f.items.some(it => it.p === g.me)) setTimeout(() => SFX.play('gain'), 250);
           }
         });
         break;
       }
       case 'prod': floatChips(g, f.items); if (f.p === g.me || f.items.some(it => it.p === g.me)) SFX.play('gain'); break;
-      case 'build': SFX.play(f.type); break;
-      case 'robber': SFX.play('robber'); break;
+      case 'build':
+        SFX.play(f.type);
+        if (window.IFX) {
+          if (f.type === 'road') IFX.road(g, f.e, f.p);
+          else if (f.type === 'city') IFX.city(g, f.v, f.p);
+          else if (f.type === 'settlement') IFX.settle(g, f.v, f.p);
+        }
+        break;
+      case 'robber': SFX.play('robber'); if (window.IFX) IFX.robber(g, S.robFrom); break;
       case 'steal':
         SFX.play('steal');
+        if (window.IFX) IFX.steal(g, f);
         if (f.t === g.me && f.res) toast(`${pn.name} raubt dir 1 ${RES_DE[f.res]}`, 'err');
         else if (f.p === g.me && f.res) toast(`+1 ${RES_DE[f.res]} von ${g.players[f.t].name}`, 'ok');
         break;
@@ -997,12 +1019,15 @@ function handleFx(list) {
         if (f.p === g.me) { SFX.play('turn'); banner('Du bist dran!', g.players[g.me].color); }
         break;
       case 'dev': SFX.play('dev'); break;
-      case 'devplay': SFX.play('devplay'); if (f.p !== g.me) toast(`${pn.name}: ${DEV_INFO[f.type]}`); break;
-      case 'trade': SFX.play('trade'); break;
+      case 'devplay':
+        SFX.play('devplay'); if (f.p !== g.me) toast(`${pn.name}: ${DEV_INFO[f.type]}`);
+        if (window.IFX) { if (f.type === 'knight') IFX.knight(g, f.p); else if (f.type === 'monopoly') IFX.monopoly(g, f); }
+        break;
+      case 'trade': SFX.play('trade'); if (window.IFX && f.give) IFX.trade(g, f); break;
       case 'offer': if (f.p !== g.me) SFX.play('offer'); break;
       case 'accept': if (g.trade && g.trade.from === g.me) SFX.play('click'); break;
-      case 'award': SFX.play('award'); break;
-      case 'win': setTimeout(() => { SFX.play('win'); confetti(); }, 300); break;
+      case 'award': SFX.play('award'); if (window.IFX) IFX.award(g, f); break;
+      case 'win': setTimeout(() => { SFX.play('win'); confetti(); }, 300); if (window.IFX) IFX.win(g, f.p); break;
     }
   }
 }
@@ -1070,7 +1095,7 @@ function renderPlayers(g) {
       if (g.trade.acc.includes(i)) status = `<span class="pstat ok">${icon('ui-check')} Handel</span>`;
       else if (g.trade.dec.includes(i)) status = `<span class="pstat no">${icon('ui-x')} Handel</span>`;
     }
-    return `<div class="pcard ${i === g.cur && g.phase !== 'ended' ? 'cur' : ''} ${i === g.me ? 'me' : ''} ${p.online ? '' : 'off'}" style="--pc:${p.color}">
+    return `<div data-p="${i}" class="pcard ${i === g.cur && g.phase !== 'ended' ? 'cur' : ''} ${i === g.me ? 'me' : ''} ${p.online ? '' : 'off'}" style="--pc:${p.color}">
       <div class="pc-top"><span class="pc-color"></span><span class="pc-name">${esc(p.name)}</span>
         ${g.teams ? `<span class="tbadge" style="--tc:${TEAM_COL[p.team % TEAM_COL.length]}">T${p.team + 1}</span>` : ''}
         <span class="pc-vp">${p.vp}</span></div>
