@@ -454,6 +454,16 @@ MOUNT.lobby = () => {
           <div class="seg" id="sizeSeg"><button data-size="s">Klein</button><button data-size="m">Mittel</button><button data-size="l">Groß</button></div>
           <button class="btn primary" id="rerollBtn">${icon('ui-dice', 'i')}Neu würfeln</button>
         </div>
+      </div>
+      <div class="zufall" id="landBox">
+        <div class="zufall-prev" id="landPrev"></div>
+        <div class="zufall-ctl">
+          <h3>Welches Land?</h3>
+          <input id="landIn" class="land-in" maxlength="40" placeholder="z. B. Österreich" list="landList" autocomplete="off" spellcheck="false">
+          <datalist id="landList">${(g.lands || []).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+          <div class="land-hit" id="landHit"></div>
+          <div class="seg" id="landSize"><button data-size="s">Klein</button><button data-size="m">Mittel</button><button data-size="l">Groß</button></div>
+        </div>
       </div></div>
       <div class="set-grid">
         <div class="set-block"><h3>Modus</h3><div class="seg" id="modeSeg">
@@ -472,6 +482,17 @@ MOUNT.lobby = () => {
     const newSeed = () => 1 + Math.floor(Math.random() * 2e9);
     $('#sizeSeg').onclick = e => { const b = e.target.closest('[data-size]'); if (b && S.room.isHost) set({ mapSize: b.dataset.size, seed: newSeed() }); };
     $('#rerollBtn').onclick = () => { if (S.room.isHost) { SFX.play('dice'); set({ seed: newSeed() }); } };
+    // Länderkarte: nach kurzer Tipp-Pause an den Server, der sucht das Land und schickt die Vorschau
+    let landT = 0;
+    const sendLand = () => {
+      clearTimeout(landT);
+      const v = $('#landIn').value.trim();
+      if (S.room.isHost && v && v !== S.room.settings.country) send({ t: 'settings', settings: { ...S.room.settings, country: v } });
+    };
+    $('#landIn').oninput = () => { clearTimeout(landT); landT = setTimeout(sendLand, 450); };
+    $('#landIn').onchange = sendLand;
+    $('#landIn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); sendLand(); } };
+    $('#landSize').onclick = e => { const b = e.target.closest('[data-size]'); if (b && S.room.isHost) set({ mapSize: b.dataset.size }); };
     $('#modeSeg').onclick = e => {
       const b = e.target.closest('[data-mode]'); if (!b || !S.room.isHost) return;
       set({ mode: b.dataset.mode, teamSize: b.dataset.ts ? +b.dataset.ts : S.room.settings.teamSize });
@@ -592,6 +613,20 @@ UPDATE.lobby = () => {
       document.querySelectorAll('#sizeSeg [data-size]').forEach(b => { b.classList.toggle('on', b.dataset.size === (s.mapSize || 'm')); b.disabled = !host; });
       $('#rerollBtn').disabled = !host;
       $('#rerollBtn').style.display = host ? '' : 'none';
+    }
+    const lb = $('#landBox'), isL = s.map === 'land';
+    lb.classList.toggle('show', isL);
+    if (isL) {
+      const inp = $('#landIn'), L = r.land || { name: null, shape: [] };
+      inp.disabled = !host;
+      if (document.activeElement !== inp) inp.value = s.country || '';
+      const key = JSON.stringify(L);
+      if (lb.dataset.key !== key) {
+        lb.dataset.key = key;
+        $('#landPrev').innerHTML = L.name ? mapPreviewSVG(L.shape, 'big') + `<span class="zufall-n">${L.shape.length} Felder</span>` : '<span class="land-miss">?</span>';
+        $('#landHit').innerHTML = L.name ? `Karte: <b>${esc(L.name)}</b>` : '<span class="warn">Land nicht gefunden – es wird eine Zufallsinsel gespielt</span>';
+      }
+      document.querySelectorAll('#landSize [data-size]').forEach(b => { b.classList.toggle('on', b.dataset.size === (s.mapSize || 'm')); b.disabled = !host; });
     }
     document.querySelectorAll('#modeSeg [data-mode]').forEach(b => {
       b.classList.toggle('on', b.dataset.mode === s.mode && (s.mode === 'solo' || +b.dataset.ts === s.teamSize)); b.disabled = !host;

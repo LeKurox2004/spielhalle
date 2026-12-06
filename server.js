@@ -170,6 +170,8 @@ function roomView(r, u) {
     id: r.id, gameType: r.gameType, name: r.name, isHost: r.host === u.pid, settings: r.settings,
     // Vorschau der Zufallsinsel (gleicher Startwert = gleiche Karte im Spiel)
     preview: r.gameType === 'inselreich' && r.settings.map === 'zufall' && !r.game ? GAMES.inselreich.zufallShape(r.settings.seed, r.settings.mapSize, allSeats(r).length) : null,
+    // Länderkarte: gefundener Name + Form (name null = Land nicht gefunden)
+    land: r.gameType === 'inselreich' && r.settings.map === 'land' && !r.game ? (GAMES.inselreich.landShape(r.settings.country, r.settings.mapSize, allSeats(r).length) || { name: null, shape: [] }) : null,
     teamCount: teamCount(r),
     members: r.members.map(pid => {
       const m = byPid.get(pid);
@@ -486,7 +488,7 @@ wss.on('connection', ws => {
         t: 'welcome', token: user.token, pid: user.pid, name: user.name, now: Date.now(),
         version: VERSION, pending: updatePending(),
         games: [...Object.values(GAMES).map(G => ({
-          id: G.id, name: G.name, tag: G.tag, cats: G.cats || [], maps: G.MAP_INFO, settings: G.SETTINGS, bots: !!G.bot, botLevels: !G.botLevel, local: !!G.local,
+          id: G.id, name: G.name, tag: G.tag, cats: G.cats || [], maps: G.MAP_INFO, lands: G.LAND_NAMES || null, settings: G.SETTINGS, bots: !!G.bot, botLevels: !G.botLevel, local: !!G.local,
           minPlayers: G.minPlayers, maxPlayers: G.maxPlayers,
         })), ...LINKED_GAMES],
       });

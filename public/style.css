@@ -1583,3 +1583,12 @@ button.az-plan:hover { transform: translateY(-5px); border-color: #ffd43b; }
 .wt:nth-child(3n+1) { animation-delay: -3s; }
 @keyframes waveShim { 50% { fill: rgba(110, 190, 235, .26); } }
 @media (prefers-reduced-motion: reduce) { .wt { animation: none; } }
+
+/* Inselreich – Länderkarte */
+.land-in { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0, 0, 0, .25); color: inherit; font: inherit; font-size: 16px; }
+.land-in:focus { outline: none; border-color: #f5b942; }
+.land-in:disabled { opacity: .7; }
+.land-hit { font-size: 13px; color: var(--muted); min-height: 18px; }
+.land-hit b { color: #f5b942; }
+.land-hit .warn { color: #ff8a80; }
+.land-miss { font-size: 46px; font-weight: 800; color: rgba(255, 255, 255, .25); }

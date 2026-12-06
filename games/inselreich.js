@@ -28,6 +28,7 @@ const colorFor = i => i < COLORS.length ? COLORS[i] : `hsl(${Math.round(i * 137.
 function clean(r) { const o = zero(); if (r && typeof r === 'object') for (const k of RES) o[k] = Math.max(0, Math.min(99, r[k] | 0)); return o; }
 
 // ---------- Karten ----------
+const { landShape } = require('./laender');
 function hexRange(R, cq = 0, cr = 0) {
   const o = [];
   for (let q = -R; q <= R; q++) for (let r = Math.max(-R, -q - R); r <= Math.min(R, -q + R); r++) o.push([q + cq, r + cr]);
@@ -96,10 +97,12 @@ const MAPS = [
   { id: 'gigant', name: 'Gigant', tag: '10+' },
   { id: 'wildnis', name: 'Wildnis', tag: 'zufällig' },
   { id: 'zufall', name: 'Zufall', tag: 'selbst würfeln' },
+  { id: 'land', name: 'Land', tag: 'echtes Land' },
 ];
 function shapeFor(id, n, settings = {}) {
   switch (id) {
     case 'zufall': return zufallShape(settings.seed, settings.mapSize, n);
+    case 'land': { const L = landShape(settings.country, settings.mapSize, n); return L ? L.shape : zufallShape(settings.seed, settings.mapSize, n); }
     case 'klassisch': return hexRange(2);
     case 'lagune': return hexRange(3).filter(h => hdist(h, [0, 0]) > 1);
     case 'zwillinge': return uniq([...hexRange(2, -1, -1), ...hexRange(2, 2, 1)]);
@@ -114,7 +117,7 @@ function shapeFor(id, n, settings = {}) {
     }
   }
 }
-const MAP_INFO = MAPS.map(m => ({ ...m, preview: m.id === 'wildnis' ? blob(26) : m.id === 'zufall' ? zufallShape(7, 'm', 4) : shapeFor(m.id, 4) }));
+const MAP_INFO = MAPS.map(m => ({ ...m, preview: m.id === 'wildnis' ? blob(26) : m.id === 'zufall' ? zufallShape(7, 'm', 4) : m.id === 'land' ? landShape('Österreich', 's', 4).shape : shapeFor(m.id, 4) }));
 
 function buildBoard(shape) {
   const hexes = shape.map(([q, r], i) => ({ i, q, r, res: null, num: null, v: [] }));
@@ -240,7 +243,8 @@ class Game {
     this.T = (settings.turnTime | 0) * 1000; this.deadline = null; this.pausedLeft = 0; this.offlineSince = null;
     this.cur = this.setupQueue[0];
     this.setDeadline(this.T);
-    this.addLog(null, 'Das Spiel beginnt');
+    const landMap = settings.map === 'land' ? landShape(settings.country, settings.mapSize, n) : null;
+    this.addLog(null, landMap ? `Das Spiel beginnt – Karte: ${landMap.name}` : 'Das Spiel beginnt');
     this.fx.push({ k: 'turn', p: this.cur });
   }
 
@@ -769,12 +773,13 @@ module.exports = {
   Game, MAP_INFO,
   MAP_IDS: MAPS.map(m => m.id),
   tag: 'Siedeln, handeln, bauen', minPlayers: 1, maxPlayers: 99, cats: ['brett', 'gruppe', 'klassiker'],
-  defaultSettings: () => ({ map: 'auto', mode: 'solo', teamSize: 2, vp: 10, turnTime: 90, mapSize: 'm', seed: 1 + Math.floor(Math.random() * 1e9) }),
-  zufallShape,
+  defaultSettings: () => ({ map: 'auto', mode: 'solo', teamSize: 2, vp: 10, turnTime: 90, mapSize: 'm', country: 'Österreich', seed: 1 + Math.floor(Math.random() * 1e9) }),
+  zufallShape, landShape, LAND_NAMES: require('./laender').NAMES,
   sanitize(cur, n) {
     const s = { ...cur };
     if (MAPS.some(m => m.id === n.map)) s.map = n.map;
     if (['s', 'm', 'l'].includes(n.mapSize)) s.mapSize = n.mapSize;
+    if (typeof n.country === 'string') s.country = n.country.replace(/<[^>]*>/g, '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
     if (Number.isInteger(n.seed) && n.seed > 0 && n.seed < 2 ** 31) s.seed = n.seed;
     if (['solo', 'teams'].includes(n.mode)) {
       // Team-Edition: Ziel 20 Punkte pro Team (wenn noch der Standardwert eingestellt ist)
