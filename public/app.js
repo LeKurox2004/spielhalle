@@ -857,21 +857,47 @@ function zoomAt(cx, cy, k) {
 function bindBoard() {
   const svg = $('#board');
   svg.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY > 0 ? 1.12 : 1 / 1.12); }, { passive: false });
-  let drag = null;
+  let drag = null, pinch = null;
+  const pts = new Map(); // aktive Finger/Zeiger
+  const twoFinger = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
   svg.addEventListener('pointerdown', e => {
-    if (e.button !== 0) return;
-    drag = { x: e.clientX, y: e.clientY, vx: S.vb.x, vy: S.vb.y, k: svg.getScreenCTM().a, moved: false };
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) {
+      // zweiter Finger: Ziehen beenden, Zwei-Finger-Zoom starten
+      drag = null; pinch = twoFinger(); S.dragged = true; svg.classList.add('panning');
+    } else if (pts.size === 1 && !pinch) {
+      drag = { x: e.clientX, y: e.clientY, vx: S.vb.x, vy: S.vb.y, k: svg.getScreenCTM().a, moved: false };
+    }
   });
   window.addEventListener('pointermove', e => {
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pts.size >= 2) {
+      // Abstand der Finger = Zoom um die Fingermitte, Bewegung der Mitte = Verschieben
+      const now = twoFinger();
+      if (now.d > 10 && pinch.d > 10) zoomAt(now.x, now.y, pinch.d / now.d);
+      const m = svg.getScreenCTM();
+      if (m) { S.vb.x -= (now.x - pinch.x) / m.a; S.vb.y -= (now.y - pinch.y) / m.d; setVB(); }
+      pinch = now;
+      return;
+    }
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) > 6) { drag.moved = true; S.dragged = true; svg.classList.add('panning'); }
     if (drag.moved) { S.vb.x = drag.vx - dx / drag.k; S.vb.y = drag.vy - dy / drag.k; setVB(); }
   });
-  window.addEventListener('pointerup', () => {
+  const up = e => {
+    pts.delete(e.pointerId);
+    if (pinch) {
+      // nach dem Zoomen erst wieder ziehen, wenn alle Finger weg sind (sonst springt die Karte)
+      if (pts.size === 0) { pinch = null; svg.classList.remove('panning'); setTimeout(() => { S.dragged = false; }, 0); }
+      return;
+    }
     if (drag && drag.moved) setTimeout(() => { S.dragged = false; }, 0);
     drag = null; svg.classList.remove('panning');
-  });
+  };
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
   svg.addEventListener('click', e => {
     if (S.dragged) return;
     const t = e.target.closest('[data-v],[data-e],[data-h]');
