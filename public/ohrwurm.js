@@ -21,10 +21,11 @@ BG.ohrwurm = {
     if (f.k === 'guessed' && f.p !== g.me) SFX.play('msg');
   },
 };
+const owWords = t => { const n = String(t || '').split(/\s+/).filter(Boolean).length; return n === 1 ? '1 Wort' : n + ' Wörter'; };
 const owFmt = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const owPts = r => {
   const P = G().pts;
-  return !r ? 0 : r.m === 'choice' ? (r.c ? P.choice : 0) : r.m === 'lyrics' ? (r.t ? P.lyr : 0) + (r.a ? P.artist : 0) : (r.t ? P.title : 0) + (r.a ? P.artist : 0) + r.y;
+  return !r ? 0 : r.m === 'sing' ? (r.on ? r.p : 0) : r.m === 'choice' ? (r.c ? P.choice : 0) : r.m === 'lyrics' ? (r.t ? P.lyr : 0) + (r.a ? P.artist : 0) : (r.t ? P.title : 0) + (r.a ? P.artist : 0) + r.y;
 };
 
 /* ---------- Audio ---------- */
@@ -79,6 +80,10 @@ MOUNT.ow = () => {
   main.onclick = owClick;
   main.oninput = e => {
     if (e.target.id === 'gYear') $('#gYearOut').textContent = e.target.value;
+    if (e.target.id === 'gText') {   // Zwischenstand mitschicken, damit nichts verloren geht
+      $('#gTextN').textContent = owWords(e.target.value);
+      clearTimeout(OW.dt); const v = e.target.value, r = G().round; OW.dt = setTimeout(() => doAct('draft', { text: v, r }), 1200);
+    }
     if (e.target.classList.contains('ow-vol')) {
       OW.vol = +e.target.value; localStorage.setItem('owVol', OW.vol);
       if (!SFX.on && OW.vol > 0) { SFX.toggle(); $('#sndBtn').innerHTML = icon('ui-sound'); } // Regler hochziehen hebt Stumm auf
@@ -152,7 +157,16 @@ function owRound(g) {
   const [from, to] = g.settings.era, mid = Math.round((from + to) / 2), yr = last && last.year ? last.year : mid;
   const clock = g.deadline ? `<span class="ow-clock" id="owClock"></span>` : '';
   let top, form;
-  if (lyr) {
+  if (g.song.mode === 'sing') {
+    top = `<section class="card ow-card"><h3>Hör zu und schreib den Text ${clock}</h3>${g.host || g.settings.audio === 'all' ? owPlayerHTML()
+      : `<div class="ow-remote"><div class="ow-eq on"><i></i><i></i><i></i><i></i><i></i></div>Die Musik läuft am Handy vom Host</div>`}</section>`;
+    const txt = last ? last.text || '' : g.draft || '';
+    form = `<section class="card ow-card">
+      <label class="ow-lbl" for="gText">Was wird gesungen? <span class="muted">je ${P.words} Wörter +1 · max +${P.max}</span></label>
+      <textarea class="ow-in ow-text" id="gText" placeholder="Schreib die Zeilen, die du hörst – Reihenfolge zählt, Tippfehler sind ok" autocomplete="off" autocorrect="off" spellcheck="false">${esc(txt)}</textarea>
+      <div class="ow-tn muted" id="gTextN">${owWords(txt)}</div>
+      <button class="btn primary big ow-wide" data-ow="guess">Text abgeben</button></section>`;
+  } else if (lyr) {
     top = `<section class="card ow-card ow-lyr"><h3>Aus welchem Song ist das? ${clock}</h3><blockquote>${(g.song.lyr || []).map(esc).join('<br>')}</blockquote></section>`;
     form = L.help ? `<section class="card ow-card"><h3>Wähl eine Antwort <span class="muted">richtig +${P.choice}</span></h3>
         <div class="ow-choices">${(g.song.choices || []).map((c, i) => `<button class="ow-choice ${last && last.choice === i ? 'on' : ''}" data-ow="choose" data-i="${i}"><span>${'ABCD'[i]}</span>${esc(c)}</button>`).join('')}</div>
@@ -178,7 +192,7 @@ function owRound(g) {
       <div class="ow-range-l"><span>${from}</span><span>${to}</span></div>
       <button class="btn primary big ow-wide" data-ow="guess">Tipp abgeben</button></section>`;
   }
-  const mine = last ? (last.choice >= 0 ? (g.song.choices || [])[last.choice] || '' : [last.title || '—', last.artist || '—', lyr ? '' : last.year].filter(Boolean).join(' · ')) : '';
+  const mine = !last ? '' : g.song.mode === 'sing' ? owShort(last.text) : (last.choice >= 0 ? (g.song.choices || [])[last.choice] || '' : [last.title || '—', last.artist || '—', lyr ? '' : last.year].filter(Boolean).join(' · '));
   const done = `<section class="card ow-card center ow-done"><div class="ow-check">✓</div><b>Tipp abgegeben!</b>
     ${last ? `<div class="muted">„${esc(mine)}“</div>` : ''}<button class="btn ghost sm" data-ow="edit">Ändern</button></section>`;
   return `${top}${g.me < 0 ? '' : showForm ? form : done}<div id="owStatus">${owStatus(g)}</div>`;
@@ -187,8 +201,21 @@ function owTag(g, i, f, on, label) {
   const cls = `ow-tg ${on ? 'y' : 'n'}`;
   return g.host ? `<button class="${cls}" data-ow="toggle" data-i="${i}" data-f="${f}">${label}</button>` : `<span class="${cls}">${label}</span>`;
 }
+const owShort = (t, n = 90) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t || '—'; };
+// Stelle im echten Songtext, die zum getippten Text passt – getroffene Wörter markiert
+function owExcerpt(full, hit) {
+  if (!full || !hit || !hit.length) return '<div class="muted ow-ex-none">Keine passende Stelle im Songtext gefunden.</div>';
+  const set = new Set(hit), rows = [];
+  let n = 0, a = -1, b = -1;
+  full.forEach((l, li) => { const ws = l.split(/\s+/); rows.push(ws.map(w => ({ w, k: n++ }))); });
+  rows.forEach((ws, li) => { if (ws.some(x => set.has(x.k))) { if (a < 0) a = li; b = li; } });
+  return `<blockquote class="ow-ex">${rows.slice(a, Math.min(b, a + 11) + 1).map(ws => ws.map(x => set.has(x.k) ? `<mark>${esc(x.w)}</mark>` : esc(x.w)).join(' ')).join('<br>')}</blockquote>`;
+}
 function owResult(g, i, gs, r) {
   const s = g.song, P = g.pts;
+  if (r.m === 'sing') return `<div class="ow-res-g">„${esc(owShort(gs.text, 140))}“${gs.draft ? ' <span class="muted">(automatisch abgegeben)</span>' : ''}</div>
+    ${owExcerpt(s.full, r.hit)}
+    <div class="ow-tags">${owTag(g, i, 'w', r.on && r.n > 0, `${r.n} ${r.n === 1 ? 'Wort' : 'Wörter'} richtig` + (r.on && r.p ? ' · +' + r.p : r.on ? '' : ' · ✗'))}</div>`;
   if (r.m === 'choice') return `<div class="ow-res-g">Auswahl: „${esc((s.choices || [])[gs.choice] || '—')}“</div><div class="ow-tags">${owTag(g, i, 'c', r.c, 'Auswahl ' + (r.c ? '+' + P.choice : '✗'))}</div>`;
   if (r.m === 'lyrics') return `<div class="ow-res-g">„${esc(gs.title || '—')}“ · ${esc(gs.artist || '—')}</div>
     <div class="ow-tags">${owTag(g, i, 't', r.t, 'Titel ' + (r.t ? '+' + P.lyr : '✗'))}${owTag(g, i, 'a', r.a, 'Interpret ' + (r.a ? '+' + P.artist : '✗'))}</div>`;
@@ -239,6 +266,13 @@ function owClick(e) {
     case 'replay': OW.audio.currentTime = 0; if (OW.audio.paused) owToggle(); break;
     case 'ystep': { const r = $('#gYear'); r.value = Math.min(+r.max, Math.max(+r.min, +r.value + +d.d)); $('#gYearOut').textContent = r.value; break; }
     case 'guess': {
+      if (g.song.mode === 'sing') {
+        const text = $('#gText').value.trim();
+        if (!text && !confirm('Ohne Text abgeben? Dann gibt es keine Punkte.')) return;
+        clearTimeout(OW.dt);
+        L.last = { text }; L.editing = false;
+        SFX.play('click'); doAct('guess', { text }); UPDATE.ow(); break;
+      }
       const lyr = g.song.mode === 'lyrics';
       const title = $('#gTitle').value.trim(), artist = $('#gArtist').value.trim(), year = lyr ? 0 : +$('#gYear').value;
       if (!title && !artist && !confirm(lyr ? 'Ohne Titel abgeben? Dann gibt es keine Punkte.' : 'Ohne Titel abgeben? Dann gibt es nur Jahres-Punkte.')) return;

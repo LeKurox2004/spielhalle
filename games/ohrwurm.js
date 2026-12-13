@@ -12,7 +12,7 @@ const COLORS = ['#ff4d5e', '#3e8ef7', '#2fbf71', '#ffc43d', '#b06bff', '#ff8a3d'
 const rand = n => Math.floor(Math.random() * n);
 
 const SETTINGS = [
-  { key: 'mode', label: 'Spielmodus', type: 'seg', options: [['music', 'Song hören'], ['lyrics', 'Lyrics raten']] },
+  { key: 'mode', label: 'Spielmodus', type: 'seg', options: [['music', 'Song hören'], ['lyrics', 'Lyrics raten'], ['sing', 'Lyrics schreiben']] },
   // Zeitraum als Leiste (von–bis), die alten Knöpfe sind Schnellwahl
   { key: 'years', label: 'Zeitraum', type: 'range', min: MIN_Y, max: MAX_Y,
     presets: [['Alles', ERAS.alle], ['ab 1980', ERAS.ab80], ['ab 2000', ERAS.ab2000], ['50er/60er', ERAS['60er']], ['70er', ERAS['70er']],
@@ -82,7 +82,10 @@ function yearPts(g, y) {
   return d === 0 ? 3 : d === 1 ? 2 : d <= 3 ? 1 : 0;
 }
 const P_LYR = 3, P_CHOICE = 1;   // Lyrics-Modus: Titel frei getippt +3, mit Auswahl +1
+// Lyrics schreiben: je 3 richtige Wörter in der richtigen Reihenfolge +1, höchstens +5
+const P_SING_WORDS = 3, P_SING_MAX = 5;
 const ptsOf = r => !r ? 0
+  : r.m === 'sing' ? (r.on ? r.p : 0)
   : r.m === 'choice' ? (r.c ? P_CHOICE : 0)
   : r.m === 'lyrics' ? (r.t ? P_LYR : 0) + (r.a ? P_ARTIST : 0)
   : (r.t ? P_TITLE : 0) + (r.a ? P_ARTIST : 0) + r.y;
@@ -116,14 +119,15 @@ async function fetchJSON(url, ms = 8000) {
   }
   throw new Error('fetch failed');
 }
-async function resolveLyrics(s) {
-  if (s.k in lyricsCache) return lyricsCache[s.k];
+// Ganzer Songtext von lrclib ('' = gibt es nicht, null = Netzfehler, nicht merken)
+async function lyricsText(s) {
+  if (s.k in textCache) return textCache[s.k];
   let text = '';
   try {
     const q = new URLSearchParams({ q: s.a.replace(/\s(feat\.|vs\.?|&).*$/i, '') + ' ' + s.t.replace(/\(.*?\)/g, ' ') });
     let list;
     try { list = await fetchJSON('https://lrclib.net/api/search?' + q); }
-    catch (e) { return null; }   // Netzfehler: nicht merken, später nochmal probieren
+    catch (e) { return null; }
     const sn = compact(norm(s.t));
     // Viele Einträge heißen "Interpret - Titel (Official Video)" → Interpret vorne abschneiden
     const titleOf = x => {
@@ -136,9 +140,77 @@ async function resolveLyrics(s) {
       && (similar(compact(norm(titleOf(x))), sn) || similar(compact(norm(titleOf(x), true)), compact(norm(s.t, true)))));
     text = hit ? hit.plainLyrics : '';
   } catch (e) { /* keine Lyrics */ }
+  textCache[s.k] = text;
+  return text;
+}
+async function resolveLyrics(s) {
+  if (s.k in lyricsCache) return lyricsCache[s.k];
+  const text = await lyricsText(s);
+  if (text === null) return null;
   const snip = text ? pickSnippet(text, s.t) : null;
   lyricsCache[s.k] = snip;
   return snip;
+}
+// Ganzer Text als Zeilen (ohne [Refrain]-Zeilen) für „Lyrics schreiben“
+async function resolveFull(s) {
+  const text = await lyricsText(s);
+  if (!text) return null;
+  const lines = text.split(/\r?\n/).map(l => l.trim().slice(0, 200)).filter(l => l && !/^[\[(].*[\])]$/.test(l)).slice(0, 250);
+  return lines.length >= 6 ? lines : null;
+}
+
+/* ---------- Lyrics schreiben: getippten Text mit dem echten Songtext vergleichen ---------- */
+const wkey = w => String(w).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '');
+// Wort gilt als richtig: gleich, oder bei längeren Wörtern ein bis zwei Tippfehler
+function wordEq(a, b) {
+  if (a === b) return true;
+  const m = Math.max(a.length, b.length);
+  if (Math.min(a.length, b.length) < 4 || Math.abs(a.length - b.length) > 2) return false;
+  return lev(a, b) <= (m >= 7 ? 2 : 1);
+}
+// Songtext in Wörter zerlegen; Zählweise muss zu der im Browser passen (Zeilen an Leerzeichen trennen)
+function tokenize(lines) {
+  const keys = [], idx = [];
+  let n = 0;
+  for (const l of lines) for (const w of l.split(/\s+/)) {
+    const k = wkey(w);
+    if (k) { keys.push(k); idx.push(n); }
+    n++;
+  }
+  return { keys, idx };
+}
+// Beste zusammenhängende Stelle (lokale Ausrichtung): Treffer +2, falsches/fehlendes Wort −1
+function singMatch(text, tok) {
+  const g = String(text || '').split(/\s+/).map(wkey).filter(Boolean).slice(0, 250);
+  const L = tok.keys, n = g.length, m = L.length;
+  if (!n || !m) return { n: 0, hit: [] };
+  const W = m + 1, H = new Int16Array((n + 1) * W), D = new Uint8Array((n + 1) * W);
+  let best = 0, bi = 0, bj = 0;
+  for (let i = 1; i <= n; i++) {
+    for (let j = 1; j <= m; j++) {
+      const eq = wordEq(g[i - 1], L[j - 1]);
+      const dg = H[(i - 1) * W + j - 1] + (eq ? 2 : -1), up = H[(i - 1) * W + j] - 1, lf = H[i * W + j - 1] - 1;
+      let v = 0, d = 0;
+      if (dg > v) { v = dg; d = eq ? 1 : 4; }
+      if (up > v) { v = up; d = 2; }
+      if (lf > v) { v = lf; d = 3; }
+      H[i * W + j] = v; D[i * W + j] = d;
+      if (v > best) { best = v; bi = i; bj = j; }
+    }
+  }
+  const hit = [];
+  let i = bi, j = bj;
+  while (i > 0 && j > 0 && H[i * W + j] > 0) {
+    const d = D[i * W + j];
+    if (d === 1 || d === 4) { if (d === 1) hit.push(tok.idx[j - 1]); i--; j--; }
+    else if (d === 2) i--;
+    else j--;
+  }
+  return { n: hit.length, hit: hit.reverse() };
+}
+function singResult(text, song) {
+  const r = singMatch(text, song.tok);
+  return { m: 'sing', n: r.n, hit: r.hit, p: Math.min(P_SING_MAX, Math.floor(r.n / P_SING_WORDS)), on: true };
 }
 function maskTitle(line, title) {
   const core = title.replace(/\(.*?\)/g, '').trim();
@@ -184,7 +256,7 @@ function makeChoices(s) {
 }
 
 // Song-Vorschau: iTunes, sonst Deezer (vom Server aus, ohne JSONP)
-const previewCache = {}, lyricsCache = {};
+const previewCache = {}, lyricsCache = {}, textCache = {};
 async function resolveSong(s) {
   if (previewCache[s.k]) return previewCache[s.k];
   const term = s.a.replace(/\s(feat\.|vs\.?|&).*$/i, '') + ' ' + s.t.replace(/\(.*?\)/g, ' ');
@@ -230,23 +302,30 @@ class Game {
     const token = ++this.token;
     const avail = this.pool().filter(s => !this.used.has(s.k));
     if (!avail.length) { this.endMsg = 'Alle Songs aus dem Zeitraum wurden gespielt!'; return this.end(); }
-    this.phase = 'loading'; this.song = null; this.guesses = {}; this.results = {}; this.deadline = null;
+    this.phase = 'loading'; this.song = null; this.guesses = {}; this.drafts = {}; this.results = {}; this.deadline = null;
     this.dirty = true;
-    const mode = this.settings.mode === 'lyrics' ? 'lyrics' : 'music';
-    for (let i = 0; i < (mode === 'lyrics' ? 14 : 8) && avail.length; i++) {
+    const mode = ['lyrics', 'sing'].includes(this.settings.mode) ? this.settings.mode : 'music';
+    for (let i = 0; i < (mode === 'music' ? 8 : 14) && avail.length; i++) {
       const s = avail.splice(rand(avail.length), 1)[0];
-      let r, lyr = null;
+      let r, lyr = null, full = null;
       if (mode === 'lyrics') {
         lyr = await resolveLyrics(s);
         if (token !== this.token) return;
         if (!lyr) continue;
         r = (await resolveSong(s)) || { url: '', art: '' };
+      } else if (mode === 'sing') {
+        // Braucht beides: Vorschau zum Hören und den ganzen Text zum Vergleichen
+        full = await resolveFull(s);
+        if (token !== this.token) return;
+        if (!full) continue;
+        r = await resolveSong(s);
       } else r = await resolveSong(s);
       if (token !== this.token) return;
       this.used.add(s.k);
       if (r) {
         this.song = { t: s.t, a: s.a, y: s.y, url: r.url, art: r.art || '', mode };
         if (mode === 'lyrics') Object.assign(this.song, { lyr }, makeChoices(s));
+        if (mode === 'sing') Object.assign(this.song, { full, tok: tokenize(full) });
         this.round++;
         this.phase = 'round';
         this.deadline = this.T ? Date.now() + this.T : null;
@@ -267,9 +346,12 @@ class Game {
     if (this.phase !== 'round') return;
     this.phase = 'reveal'; this.deadline = null; this.results = {};
     for (const p of this.players) {
+      // Lyrics schreiben: wer nicht abgeschickt hat, wird mit dem zuletzt getippten Text gewertet
+      if (!this.guesses[p.key] && this.song.mode === 'sing' && (this.drafts[p.key] || '').trim()) this.guesses[p.key] = { text: this.drafts[p.key], draft: true };
       const g = this.guesses[p.key];
       if (!g) continue;
-      if (this.song.mode === 'lyrics') {
+      if (this.song.mode === 'sing') this.results[p.key] = singResult(g.text, this.song);
+      else if (this.song.mode === 'lyrics') {
         this.results[p.key] = g.choice >= 0 ? { m: 'choice', c: g.choice === this.song.ci }
           : { m: 'lyrics', t: titleOk(g.title, this.song.t), a: artistOk(g.artist, this.song.a), y: 0 };
       } else this.results[p.key] = { m: 'music', t: titleOk(g.title, this.song.t), a: artistOk(g.artist, this.song.a), y: yearPts(g.year, this.song.y) };
@@ -295,11 +377,15 @@ class Game {
       case 'guess': {
         if (this.phase !== 'round') return 'Gerade wird nicht geraten';
         const c = Number.isInteger(m.choice) && m.choice >= 0 && m.choice < 4 ? m.choice : -1;
-        this.guesses[pid] = { title: String(m.title || '').slice(0, 80), artist: String(m.artist || '').slice(0, 80), year: parseInt(m.year, 10) || 0, choice: c };
+        this.guesses[pid] = this.song && this.song.mode === 'sing' ? { text: String(m.text || '').slice(0, 1500) }
+          : { title: String(m.title || '').slice(0, 80), artist: String(m.artist || '').slice(0, 80), year: parseInt(m.year, 10) || 0, choice: c };
         this.fx.push({ k: 'guessed', p });
         if (this.allGuessed()) this.reveal();
         return null;
       }
+      case 'draft':   // Zwischenstand beim Tippen, zählt wenn die Zeit abläuft oder jemand neu lädt
+        if (this.phase === 'round' && this.song && this.song.mode === 'sing' && m.r === this.round) this.drafts[pid] = String(m.text || '').slice(0, 1500);
+        return null;
       case 'reveal': if (!this.isHost(p)) return 'Nur der Host'; this.reveal(); return null;
       case 'skip': case 'retry':
         if (!this.isHost(p)) return 'Nur der Host';
@@ -308,7 +394,8 @@ class Game {
       case 'toggle': {
         if (!this.isHost(p) || this.phase !== 'reveal') return 'Nur der Host';
         const t = this.players[m.i | 0], r = t && this.results[t.key];
-        if (!r || !['t', 'a', 'y', 'c'].includes(m.f)) return null;
+        if (!r || !['t', 'a', 'y', 'c', 'w'].includes(m.f)) return null;
+        if (m.f === 'w') { if (r.m === 'sing') { r.on = !r.on; this.rescore(); } return null; }
         if (m.f === 'y') r.y = (r.y + 1) % 4; else r[m.f] = !r[m.f];
         this.rescore(); return null;
       }
@@ -339,12 +426,13 @@ class Game {
       deadline: this.deadline, T: this.T, log: [], host: i >= 0 && this.isHost(i),
       settings: { mode: this.settings.mode, target: this.settings.target, audio: this.settings.audio, era: yearsOf(this.settings) },
       players: this.players.map((p, k) => ({ name: p.name, color: p.color, online: online(p.pid), score: p.score, guessed: !!this.guesses[p.key], host: k === this.hostIdx })),
-      song: s ? (show ? { t: s.t, a: s.a, y: s.y, art: s.art, url: s.url, mode: s.mode, lyr: s.lyr, choices: s.choices, ci: s.ci }
+      song: s ? (show ? { t: s.t, a: s.a, y: s.y, art: s.art, url: s.url, mode: s.mode, lyr: s.lyr, choices: s.choices, ci: s.ci, full: s.full }
         : { url: s.mode === 'lyrics' ? '' : s.url, mode: s.mode, lyr: s.lyr, choices: s.choices }) : null,
       mine: me ? this.guesses[me.key] || null : null,
+      draft: me && this.phase === 'round' ? this.drafts[me.key] || '' : '',
       guesses: show ? this.players.map(p => this.guesses[p.key] || null) : null,
       results: show ? this.players.map(p => this.results[p.key] || null) : null,
-      pts: { title: P_TITLE, artist: P_ARTIST, lyr: P_LYR, choice: P_CHOICE },
+      pts: { title: P_TITLE, artist: P_ARTIST, lyr: P_LYR, choice: P_CHOICE, words: P_SING_WORDS, max: P_SING_MAX },
     };
   }
 }
@@ -369,5 +457,5 @@ module.exports = {
   Game, SETTINGS,
   defaultSettings: () => ({ mode: 'music', years: [1980, MAX_Y], austro: 'alle', target: 15, audio: 'all', guessTime: 0 }),
   sanitize,
-  _test: { LIB, titleOk, artistOk, resolveSong, resolveLyrics },
+  _test: { LIB, titleOk, artistOk, resolveSong, resolveLyrics, resolveFull, tokenize, singMatch },
 };
