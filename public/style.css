@@ -898,12 +898,18 @@ h1, h2, h3, h4 { font-family: var(--head); margin: 0; font-weight: 600; letter-s
 .ow-lyr blockquote, .ow-rq { margin: 0; padding: 14px 16px 14px 18px; border-left: 4px solid var(--accent); background: rgba(0, 0, 0, .22);
   border-radius: 0 14px 14px 0; font-size: 19px; line-height: 1.45; font-weight: 600; font-style: italic; text-align: left; }
 .ow-rq { font-size: 15px; margin-top: 14px; color: var(--muted); }
-.ow-text { min-height: 150px; resize: vertical; line-height: 1.45; font-family: inherit; }
-.ow-tn { text-align: right; font-size: 12px; margin-top: 4px; }
-.ow-ex { margin: 8px 0 4px; padding: 10px 12px 10px 14px; border-left: 3px solid var(--line-2); background: rgba(0, 0, 0, .18); border-radius: 0 12px 12px 0;
-  font-size: 14px; line-height: 1.5; color: var(--muted); }
-.ow-ex mark { background: rgba(47, 191, 113, .25); color: #c9f5dc; border-radius: 4px; padding: 0 2px; }
-.ow-ex-none { font-size: 13px; margin: 6px 0; }
+.ow-opts { display: flex; flex-direction: column; gap: 10px; }
+.ow-opt { display: flex; align-items: flex-start; gap: 12px; text-align: left; background: rgba(255, 255, 255, .06); border: 1px solid var(--line-2);
+  border-radius: 14px; padding: 12px 14px; color: inherit; font: inherit; width: 100%; }
+.ow-opt > span { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #3a2400; font-weight: 800; }
+.ow-opt q { quotes: none; font-style: italic; font-weight: 600; line-height: 1.4; font-size: 15px; }
+.ow-opt q small { display: block; font-style: normal; font-weight: 500; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.ow-opt.on { border-color: var(--accent); background: rgba(245, 185, 66, .16); }
+.ow-opts-r { margin-top: 14px; text-align: left; }
+.ow-opts-r .ow-opt { opacity: .55; }
+.ow-opts-r .ow-opt.ok { opacity: 1; border-color: #2fbf71; background: rgba(47, 191, 113, .14); }
+.ow-opts-r .ow-opt.ok > span { background: #2fbf71; color: #062312; }
+.ow-opts-r .ow-opt.ok small { color: #9be8bd; }
 .ow-choices { display: flex; flex-direction: column; gap: 9px; margin-bottom: 12px; }
 .ow-choice { display: flex; align-items: center; gap: 12px; text-align: left; background: rgba(255, 255, 255, .06); border: 1px solid var(--line-2);
   border-radius: 14px; padding: 12px 14px; font-weight: 600; }
