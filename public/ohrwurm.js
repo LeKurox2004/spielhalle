@@ -35,22 +35,49 @@ function owSetAudio(url) {
   if (url) { a.src = url; a.load(); } else { a.removeAttribute('src'); a.load(); }
   owPlayer();
 }
-function owToggle() {
-  const a = OW.audio;
-  if (!OW.url) return;
-  if (a.paused) { if (a.ended) a.currentTime = 0; a.play().catch(() => {}); } else a.pause();
+// Kurzer Ausschnitt (Lyrics zum Song): nur clip.len Sekunden ab clip.at, danach zurück an den Anfang
+function owClip() {
+  const c = OW.clip, a = OW.audio;
+  if (!c) return null;
+  const at = a.duration ? Math.max(0, Math.min(c.at, a.duration - c.len)) : c.at;
+  return { at, end: at + c.len, len: c.len };
 }
+function owSeek(t) {
+  const a = OW.audio;
+  if (a.readyState >= 1) a.currentTime = t;
+  else a.addEventListener('loadedmetadata', () => { a.currentTime = t; }, { once: true });
+}
+function owToggle() {
+  const a = OW.audio, c = owClip();
+  if (!OW.url) return;
+  if (a.paused) {
+    if (c && (a.currentTime < c.at || a.currentTime >= c.end - 0.1)) owSeek(c.at);
+    else if (a.ended) a.currentTime = 0;
+    a.play().catch(() => {});
+  } else a.pause();
+}
+OW.audio.addEventListener('timeupdate', () => {
+  const c = owClip(), a = OW.audio;
+  if (c && a.currentTime >= c.end) { a.pause(); a.currentTime = c.at; }
+});
 function owPlayer() {
-  const a = OW.audio, playing = !a.paused && !a.ended;
+  const a = OW.audio, playing = !a.paused && !a.ended, c = owClip();
+  if (c) {
+    const t = Math.max(0, Math.min(c.len, a.currentTime - c.at));
+    document.querySelectorAll('.ow-prog > i').forEach(el => { el.style.width = (t / c.len * 100) + '%'; });
+    document.querySelectorAll('.ow-time').forEach(el => { el.textContent = owFmt(t) + ' / ' + owFmt(c.len); });
+  }
   document.querySelectorAll('.ow-play').forEach(b => {
     const st = playing ? 'pause' : 'play';
     if (b.dataset.st !== st) { b.dataset.st = st; b.innerHTML = playing ? OW.PAUSE : OW.PLAY; }
     b.classList.toggle('on', playing);
   });
   document.querySelectorAll('.ow-eq').forEach(e => e.classList.toggle('on', playing));
-  const pct = a.duration ? Math.min(100, a.currentTime / a.duration * 100) : 0;
-  document.querySelectorAll('.ow-prog > i').forEach(el => { el.style.width = pct + '%'; });
-  document.querySelectorAll('.ow-time').forEach(el => { el.textContent = owFmt(a.currentTime) + ' / ' + owFmt(a.duration || 30); });
+  if (!c) {
+    const pct = a.duration ? Math.min(100, a.currentTime / a.duration * 100) : 0;
+    document.querySelectorAll('.ow-prog > i').forEach(el => { el.style.width = pct + '%'; });
+    document.querySelectorAll('.ow-time').forEach(el => { el.textContent = owFmt(a.currentTime) + ' / ' + owFmt(a.duration || 30); });
+  }
   document.querySelectorAll('.ow-volrow').forEach(el => el.classList.toggle('off', a.muted));
 }
 ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata'].forEach(ev => OW.audio.addEventListener(ev, owPlayer));
@@ -95,6 +122,7 @@ UPDATE.ow = () => {
   const g = G();
   if (g.round !== OW.local.round || g.id !== OW.local.id) OW.local = { id: g.id, round: g.round, editing: true, last: null, help: false };
   if (g.mine && !OW.local.last) { OW.local.last = g.mine; OW.local.editing = false; }
+  OW.clip = g.phase === 'round' && g.song && g.song.clip || null;
   const canPlay = g.host || g.settings.audio === 'all';
   owSetAudio(g.song && g.song.url && canPlay && g.phase !== 'ended' ? g.song.url : '');
   $('#owSub').textContent = g.phase === 'ended' ? 'Spielende' : g.round ? `Runde ${g.round} · Ziel ${g.settings.target}` : 'Start';
@@ -127,7 +155,7 @@ function owLoading(g) {
   return `<section class="card ow-card center"><div class="ow-spin"></div><p>Nächster Hit wird ausgesucht…</p></section>${owScores(g)}`;
 }
 function owLoadfail(g) {
-  return `<section class="card ow-card center"><p>Es konnte kein Song geladen werden.</p>
+  return `<section class="card ow-card center"><p>Es konnte kein Song geladen werden.</p>${g.loadMsg ? `<p class="muted">${esc(g.loadMsg)}</p>` : ''}
     ${g.host ? `<button class="btn primary" data-ow="retry">Nochmal versuchen</button>` : '<p class="muted">Warte auf den Host…</p>'}</section>`;
 }
 function owPlayerHTML() {
@@ -243,7 +271,7 @@ function owClick(e) {
   const d = b.dataset, g = G(), L = OW.local;
   switch (d.ow) {
     case 'play': owToggle(); break;
-    case 'replay': OW.audio.currentTime = 0; if (OW.audio.paused) owToggle(); break;
+    case 'replay': { const c = owClip(); owSeek(c ? c.at : 0); if (OW.audio.paused) owToggle(); break; }
     case 'ystep': { const r = $('#gYear'); r.value = Math.min(+r.max, Math.max(+r.min, +r.value + +d.d)); $('#gYearOut').textContent = r.value; break; }
     case 'guess': {
       const lyr = g.song.mode === 'lyrics';

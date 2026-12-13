@@ -83,6 +83,7 @@ function yearPts(g, y) {
 }
 const P_LYR = 3, P_CHOICE = 1;   // Lyrics-Modus: Titel frei getippt +3, mit Auswahl +1
 const P_PICK = 2;   // Lyrics zum Song: richtige Textstelle gewählt +2
+const CLIP_LEN = 10;   // Lyrics zum Song: so viele Sekunden laufen in der Runde
 const ptsOf = r => !r ? 0
   : r.m === 'pick' ? (r.c ? P_PICK : 0)
   : r.m === 'choice' ? (r.c ? P_CHOICE : 0)
@@ -150,17 +151,18 @@ async function resolveLyrics(s) {
   lyricsCache[s.k] = snip;
   return snip;
 }
-// Zwei Zeilen aus einem Songtext, am liebsten aus dem Refrain (Zeilen, die öfter vorkommen)
+// Zwei Zeilen aus einem Songtext, am liebsten aus einer Strophe (Zeilen, die nur einmal vorkommen):
+// den Refrain hört man meist im Ausschnitt, die Strophe muss man kennen
 function pickPair(text) {
   const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^[\[(].*[\])]$/.test(l));
   if (lines.length < 6) return null;
   const cnt = {};
   for (const l of lines) { const k = norm(l, true); cnt[k] = (cnt[k] || 0) + 1; }
-  let best = -1, ok = [];
+  let best = -Infinity, ok = [];
   for (let i = 0; i < lines.length - 1; i++) {
     const a = lines[i], b = lines[i + 1];
     if (a.length < 12 || b.length < 12 || norm(a, true) === norm(b, true) || (a + b).length < 34) continue;
-    const sc = Math.min(cnt[norm(a, true)], 3) + Math.min(cnt[norm(b, true)], 3);
+    const sc = -(cnt[norm(a, true)] + cnt[norm(b, true)]);
     if (sc > best) { best = sc; ok = [i]; } else if (sc === best) ok.push(i);
   }
   if (!ok.length) return null;
@@ -179,6 +181,7 @@ async function pickDecoys(s, token, game) {
     const batch = src.slice(i, i + 4).filter(x => !seen.has(x.t.toLowerCase()));
     const texts = await Promise.all(batch.map(x => lyricsText(x)));
     if (token !== game.token) return null;
+    if (batch.length && texts.every(t => t === null)) { game.netFail++; return null; }   // lrclib nicht erreichbar
     batch.forEach((x, k) => {
       const pair = texts[k] && pickPair(texts[k]);
       if (pair && out.length < 3 && !seen.has(x.t.toLowerCase())) { seen.add(x.t.toLowerCase()); out.push({ s: x, pair }); }
@@ -277,28 +280,34 @@ class Game {
     const avail = this.pool().filter(s => !this.used.has(s.k));
     if (!avail.length) { this.endMsg = 'Alle Songs aus dem Zeitraum wurden gespielt!'; return this.end(); }
     this.phase = 'loading'; this.song = null; this.guesses = {}; this.results = {}; this.deadline = null;
-    this.dirty = true;
+    this.dirty = true; this.netFail = 0; this.loadMsg = '';
     const mode = ['lyrics', 'sing'].includes(this.settings.mode) ? this.settings.mode : 'music';
     for (let i = 0; i < (mode === 'music' ? 8 : 14) && avail.length; i++) {
+      // Songtext-Seite zweimal nicht erreichbar → nicht minutenlang weiterprobieren
+      if (this.netFail >= 2) { this.loadMsg = 'Die Songtexte (lrclib.net) sind gerade nicht erreichbar. Probier es gleich nochmal oder spiel „Song hören“.'; break; }
       const s = avail.splice(rand(avail.length), 1)[0];
       let r, lyr = null, pick = null;
       if (mode === 'lyrics') {
         lyr = await resolveLyrics(s);
         if (token !== this.token) return;
+        if (!(s.k in textCache)) { this.netFail++; avail.push(s); continue; }
         if (!lyr) continue;
         r = (await resolveSong(s)) || { url: '', art: '' };
       } else if (mode === 'sing') {
         // Lyrics zum Song: Vorschau zum Hören + eine echte Textstelle + drei falsche aus ähnlichen Songs
         r = await resolveSong(s);
         if (token !== this.token) return;
-        const pair = r && pickPair(await lyricsText(s));
+        const text = r ? await lyricsText(s) : '';
         if (token !== this.token) return;
+        if (text === null) { this.netFail++; avail.push(s); continue; }
+        const pair = pickPair(text);
         if (!pair) continue;
         const decoys = await pickDecoys(s, token, this);
         if (token !== this.token) return;
         if (!decoys) continue;
         const all = [{ s, pair }, ...decoys].sort(() => Math.random() - 0.5);
-        pick = { opts: all.map(x => x.pair), from: all.map(x => x.s.t + ' – ' + x.s.a), ci: all.findIndex(x => x.s === s) };
+        pick = { opts: all.map(x => x.pair), from: all.map(x => x.s.t + ' – ' + x.s.a), ci: all.findIndex(x => x.s === s),
+          clip: { at: rand(19), len: CLIP_LEN } };   // nur 10 Sekunden ab zufälliger Stelle, für alle gleich
       } else r = await resolveSong(s);
       if (token !== this.token) return;
       this.used.add(s.k);
@@ -396,12 +405,12 @@ class Game {
     const show = this.phase === 'reveal' || this.phase === 'ended';
     const s = this.song, me = this.players[i];
     return {
-      id: this.id, me: i, cur: -1, phase: this.phase, winner: this.winner, round: this.round, endMsg: this.endMsg,
+      id: this.id, me: i, cur: -1, phase: this.phase, winner: this.winner, round: this.round, endMsg: this.endMsg, loadMsg: this.loadMsg || '',
       deadline: this.deadline, T: this.T, log: [], host: i >= 0 && this.isHost(i),
       settings: { mode: this.settings.mode, target: this.settings.target, audio: this.settings.audio, era: yearsOf(this.settings) },
       players: this.players.map((p, k) => ({ name: p.name, color: p.color, online: online(p.pid), score: p.score, guessed: !!this.guesses[p.key], host: k === this.hostIdx })),
       song: s ? (show ? { t: s.t, a: s.a, y: s.y, art: s.art, url: s.url, mode: s.mode, lyr: s.lyr, choices: s.choices, ci: s.ci, opts: s.opts, from: s.from }
-        : { url: s.mode === 'lyrics' ? '' : s.url, mode: s.mode, lyr: s.lyr, choices: s.choices, opts: s.opts }) : null,
+        : { url: s.mode === 'lyrics' ? '' : s.url, mode: s.mode, lyr: s.lyr, choices: s.choices, opts: s.opts, clip: s.clip }) : null,
       mine: me ? this.guesses[me.key] || null : null,
       guesses: show ? this.players.map(p => this.guesses[p.key] || null) : null,
       results: show ? this.players.map(p => this.results[p.key] || null) : null,
